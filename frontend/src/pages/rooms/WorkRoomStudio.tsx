@@ -1,7 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties, FormEvent, PointerEvent } from 'react'
+import type { FaceLandmarker } from '@mediapipe/tasks-vision'
+import type { CSSProperties, FormEvent, PointerEvent, RefObject } from 'react'
 import botImage from './covers/room-bot.webp'
-import virtualSample from './covers/room-virtual.webp'
+import { drawMotion } from '../virtual/studio/characterEditor'
+import type { Editor, EyeClosure } from '../virtual/studio/characterEditor'
+import { listMyCharacters, loadMyCharacter } from '../virtual/studio/myCharacterService'
+import type { CharacterSummary } from '../virtual/studio/myCharacterService'
 import { useWorkRoom } from './useWorkRoom'
 import type { Member } from './useWorkRoom'
 import { activeRoomRequest, prepareRoomCover, roomCapacities } from './workRoomService'
@@ -56,27 +60,236 @@ function Media({ stream, audio = false, muted = true }: {
     return <video ref={(node) => { element.current = node }} autoPlay playsInline muted />
 }
 
-function Feed({ member, stream, self, virtual }: {
+const faceWasm = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/wasm'
+const faceModel = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
+
+// ⭐ 웹캠 감김 점수를 캐릭터 눈 움직임 범위에 맞춥니다.
+function normalizeBlink(score: number) {
+    const openScore = 0.12
+    const closedScore = 0.80
+    return Math.max(0, Math.min(1, (score - openScore) / (closedScore - openScore)))
+}
+
+// ⭐ 눈 추적용 영상과 분석 결과는 내 타일에서만 사용합니다.
+function useEyeTracking(roomId: string, available: boolean) {
+    const eyes = useRef<EyeClosure | undefined>(undefined)
+    const dispose = useRef<(() => void) | undefined>(undefined)
+    const [enabled, setEnabled] = useState(false)
+    const [message, setMessage] = useState('')
+
+    useLayoutEffect(() => () => dispose.current?.(), [roomId, available])
+
+    function stop() {
+        dispose.current?.()
+        setEnabled(false)
+        setMessage('')
+    }
+
+    async function start(camera?: MediaStream) {
+        if (!available || dispose.current) return
+
+        const video = document.createElement('video')
+        video.muted = true
+        video.playsInline = true
+        let track: MediaStreamTrack | undefined
+        let model: FaceLandmarker | undefined
+        let frame = 0
+        let closed = false
+        let lastVideoTime = -1
+        let lastFrameAt = -Infinity
+        let lastInferenceAt = -Infinity
+        let loadingModel = false
+
+        function cleanup() {
+            closed = true
+            dispose.current = undefined
+            eyes.current = undefined
+            cancelAnimationFrame(frame)
+            track?.removeEventListener('ended', cameraEnded)
+            track?.stop()
+            video.pause()
+            video.srcObject = null
+            model?.close()
+        }
+
+        function fail(message: string) {
+            cleanup()
+            setEnabled(false)
+            setMessage(message)
+        }
+
+        function cameraEnded() {
+            fail('웹캠 연결이 끊겼어요. 웹캠 눈 추적을 다시 켜 주세요.')
+        }
+
+        function detect(now: number) {
+            if (!model || closed) return
+            if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.currentTime !== lastVideoTime) {
+                if (now - lastInferenceAt >= 42) {
+                    lastVideoTime = video.currentTime
+                    lastFrameAt = lastInferenceAt = now
+                    try {
+                        const result = model.detectForVideo(video, now)
+                        const scores = result.faceBlendshapes[0]?.categories
+                        const left = scores?.find(({ categoryName }) => categoryName === 'eyeBlinkLeft')?.score
+                        const right = scores?.find(({ categoryName }) => categoryName === 'eyeBlinkRight')?.score
+                        const jawOpen = scores?.find(
+                            ({ categoryName }) => categoryName === 'jawOpen',
+                        )?.score
+                        // MediaPipe는 얼굴의 실제 좌우, 그림 레이어는 이미지의 좌우 기준입니다.
+                        eyes.current = result.faceLandmarks.length && left !== undefined && right !== undefined
+                            ? {
+                                eyeL: normalizeBlink(right),
+                                eyeR: normalizeBlink(left),
+                                jawOpen,
+                            }
+                            : undefined
+                    } catch {
+                        fail('웹캠 눈 추적 중 오류가 발생했어요. 다시 켜 주세요.')
+                        return
+                    }
+                }
+            } else if (now - lastFrameAt > 250) {
+                eyes.current = undefined
+            }
+            frame = requestAnimationFrame(detect)
+        }
+
+        dispose.current = cleanup
+        setEnabled(true)
+        setMessage('웹캠 눈 추적을 준비 중이에요.')
+
+        try {
+            const sharedTrack = camera?.getVideoTracks().find(({ readyState }) => readyState === 'live')
+            // 복제한 트랙을 정리해도 작업방 카메라 송출은 계속됩니다.
+            if (sharedTrack) {
+                track = sharedTrack.clone()
+            } else {
+                const devices = navigator.mediaDevices
+                if (!devices?.getUserMedia) {
+                    fail('localhost 또는 HTTPS에서 웹캠 눈 추적을 사용할 수 있어요.')
+                    return
+                }
+                const stream = await devices.getUserMedia({
+                    video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+                    audio: false,
+                })
+                track = stream.getVideoTracks()[0]
+            }
+
+            if (closed) {
+                track?.stop()
+                return
+            }
+            if (!track || track.readyState !== 'live') {
+                cameraEnded()
+                return
+            }
+
+            track.addEventListener('ended', cameraEnded)
+            video.srcObject = new MediaStream([track])
+            await video.play()
+            if (closed) return
+
+            loadingModel = true
+            const { FaceLandmarker, FilesetResolver } = await import('@mediapipe/tasks-vision')
+            if (closed) return
+            const files = await FilesetResolver.forVisionTasks(faceWasm)
+            if (closed) return
+            model = await FaceLandmarker.createFromOptions(files, {
+                baseOptions: { modelAssetPath: faceModel },
+                runningMode: 'VIDEO',
+                numFaces: 1,
+                outputFaceBlendshapes: true,
+            })
+            if (closed) {
+                model.close()
+                return
+            }
+            setMessage('웹캠 눈 추적이 켜졌어요.')
+            frame = requestAnimationFrame(detect)
+        } catch (error) {
+            if (closed) return
+            if (error instanceof DOMException && error.name === 'NotAllowedError' && !loadingModel) {
+                fail('카메라 권한이 거부됐어요. 브라우저에서 카메라를 허용한 뒤 다시 켜 주세요.')
+            } else {
+                fail(loadingModel
+                    ? '눈 추적 모델을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 켜 주세요.'
+                    : '웹캠을 시작하지 못했어요. 카메라 연결을 확인해 주세요.')
+            }
+        }
+    }
+
+    return { eyes, enabled, message, start, stop }
+}
+
+// ⭐ 마이페이지에 저장한 리깅 설정으로 내 참여자 화면에서 재생
+function VirtualAvatar({ editor, standalone, eyes }: {
+    editor: Editor
+    standalone: boolean
+    eyes?: RefObject<EyeClosure | undefined>
+}) {
+    const canvas = useRef<HTMLCanvasElement>(null)
+
+    useEffect(() => {
+        const target = canvas.current
+        if (!target) return
+
+        const start = performance.now()
+        let lastDraw = -Infinity
+        let frame = 0
+
+        const animate = (now: number) => {
+            if (now - lastDraw >= 30) {
+                drawMotion(target, editor, (now - start) / 1000, eyes?.current)
+                lastDraw = now
+            }
+            frame = requestAnimationFrame(animate)
+        }
+
+        frame = requestAnimationFrame(animate)
+        return () => cancelAnimationFrame(frame)
+    }, [editor, eyes])
+
+    return (
+        <canvas
+            ref={canvas}
+            className="workroom-avatar"
+            data-standalone={standalone}
+            width={editor.source.width}
+            height={editor.source.height}
+            aria-label="내 마이버추얼"
+        />
+    )
+}
+
+function Feed({ member, stream, self, virtual, eyes }: {
     member: Member
     stream?: MediaStream
     self: boolean
-    virtual?: string
+    virtual?: Editor
+    eyes?: RefObject<EyeClosure | undefined>
 }) {
+    const hasMedia = Boolean(stream && (member.screen || member.camera))
     const label = member.screen ? '화면 공유 중' : member.camera ? '카메라 켜짐' : ''
     return (
         <>
             {member.id === bot.id ? (
                 <img className="workroom-bot" src={botImage} alt="" />
-            ) : stream && (member.screen || member.camera) ? (
+            ) : stream && hasMedia ? (
                 <Media stream={stream} />
-            ) : (
+            ) : !virtual && (
                 <span className="workroom-placeholder">{member.name.slice(0, 1)}</span>
             )}
             <span className="workroom-feed-label">
                 {self ? '나 · ' : ''}{member.name}{label ? ' · ' + label : ''}
             </span>
             {virtual && (
-                <img className="workroom-avatar" src={virtual} alt="내 마이버추얼" />
+                <VirtualAvatar
+                    editor={virtual}
+                    standalone={!hasMedia}
+                    eyes={eyes}
+                />
             )}
             {member.id !== bot.id && (
                 <div className="workroom-audio-badges">
@@ -110,7 +323,22 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
     const [full, setFull] = useState<string>()
     const [pip, setPip] = useState(false)
     const [pinned, setPinned] = useState(false)
-    const [virtual, setVirtual] = useState<string>()
+    const [virtual, setVirtual] = useState<{ id: string; editor: Editor }>()
+    const eyeTracking = useEyeTracking(room.peer, Boolean(virtual) && !media.terminated)
+    // ⭐ 마이버추얼 선택 후 웹캠으로 눈과 입을 자동 추적합니다.
+    const selectedVirtualId = virtual?.id
+
+    useEffect(() => {
+        if (!selectedVirtualId || media.terminated) return
+
+        void eyeTracking.start(media.local.camera)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedVirtualId, media.terminated])
+    const [characters, setCharacters] = useState<CharacterSummary[]>()
+    const [virtualError, setVirtualError] = useState('')
+    const [loadingVirtual, setLoadingVirtual] = useState(false)
+    const virtualPicker = useRef<HTMLDialogElement>(null)
+    const virtualRequest = useRef(0)
     const [drawing, setDrawing] = useState(false)
     const [music, setMusic] = useState<string>()
     const [musicSearch, setMusicSearch] = useState('')
@@ -209,6 +437,45 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
             frame.style.removeProperty('--stage-limit')
         }
     }, [layout, media.terminated])
+
+    // ⭐ 목록을 열 때마다 계정에 등록된 캐릭터를 불러오기
+    async function openVirtualPicker() {
+        const request = ++virtualRequest.current
+        setCharacters(undefined)
+        setVirtualError('')
+        setLoadingVirtual(false)
+        virtualPicker.current?.showModal()
+
+        try {
+            const items = await listMyCharacters()
+            if (request === virtualRequest.current) setCharacters(items)
+        } catch {
+            if (request === virtualRequest.current) {
+                setVirtualError('마이버추얼 목록을 불러오지 못했어요.')
+            }
+        }
+    }
+
+    async function chooseVirtual(id: string) {
+        const request = ++virtualRequest.current
+        setLoadingVirtual(true)
+        setVirtualError('')
+
+        try {
+            const editor = await loadMyCharacter(id)
+            if (request !== virtualRequest.current || !virtualPicker.current?.open) return
+
+            setVirtual({ id, editor })
+            setStatus('내 화면에 마이버추얼을 켰어요.')
+            virtualPicker.current?.close()
+        } catch {
+            if (request === virtualRequest.current) {
+                setVirtualError('캐릭터를 불러오지 못했어요. 다시 선택해 주세요.')
+            }
+        } finally {
+            if (request === virtualRequest.current) setLoadingVirtual(false)
+        }
+    }
 
     function streamFor(id: string) {
         return id === room.peer ? media.local.screen ?? media.local.camera : media.remote[id]
@@ -348,6 +615,7 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
         if (busy) return
         setBusy(true)
         try {
+            eyeTracking.stop()
             await activeRoomRequest(room, close ? 'close' : 'leave', {}, '', !close)
             onLeave()
         } catch (error) {
@@ -439,7 +707,8 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
                     member={member}
                     self={member.id === room.peer}
                     stream={streamFor(member.id)}
-                    virtual={member.id === room.peer ? virtual : undefined}
+                    virtual={member.id === room.peer ? virtual?.editor : undefined}
+                    eyes={member.id === room.peer ? eyeTracking.eyes : undefined}
                 />
                 {handles && edges.map((edge) => (
                     <span
@@ -605,14 +874,23 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
                             카메라
                         </button>
                         <button
-                            aria-pressed={Boolean(virtual)}
-                            onClick={() => {
-                                setVirtual(virtual ? undefined : virtualSample)
-                                setStatus(virtual ? '마이버추얼 꺼짐' : '샘플 마이버추얼 켜짐')
-                            }}
+                            aria-haspopup="dialog"
+                            onClick={() => void openVirtualPicker()}
                         >
                             마이버추얼
                         </button>
+                        {virtual && (
+                            <button
+                                type="button"
+                                aria-pressed={eyeTracking.enabled}
+                                onClick={() => {
+                                    if (eyeTracking.enabled) eyeTracking.stop()
+                                    else void eyeTracking.start(media.local.camera)
+                                }}
+                            >
+                                웹캠 눈 추적
+                            </button>
+                        )}
                         <button
                             disabled={layout === 'grid'}
                             aria-pressed={drawing && layout !== 'grid'}
@@ -716,6 +994,11 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
                 </section>
             )}
 
+            {virtual && (
+                <p className="workroom-eye-status" role="status">
+                    {eyeTracking.message}
+                </p>
+            )}
             <p className="workroom-status" role="status">{status || media.connectionStatus}</p>
 
             {pip && !nativePip && (
@@ -724,6 +1007,58 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
                     <button onClick={closePip}>PiP 닫기</button>
                 </aside>
             )}
+
+            <dialog
+                className="workroom-confirm workroom-virtual-picker"
+                ref={virtualPicker}
+                aria-labelledby="workroom-virtual-title"
+                onClose={() => { virtualRequest.current++ }}
+            >
+                <h2 id="workroom-virtual-title">마이버추얼 선택</h2>
+                {virtualError && <p role="alert">{virtualError}</p>}
+                {!characters && !virtualError && <p role="status">목록을 불러오는 중이에요.</p>}
+                {characters?.length === 0 && <p>마이페이지에 등록한 캐릭터가 없어요.</p>}
+                {loadingVirtual && <p role="status">캐릭터를 불러오는 중이에요.</p>}
+                {characters && characters.length > 0 && (
+                    <ul className="workroom-virtual-options">
+                        {characters.map(({ id, thumbnail, created_at }, index) => (
+                            <li key={id}>
+                                <button
+                                    type="button"
+                                    aria-pressed={virtual?.id === id}
+                                    disabled={loadingVirtual}
+                                    onClick={() => void chooseVirtual(id)}
+                                >
+                                    <img src={thumbnail} alt="" />
+                                    <span>마이버추얼 {index + 1}</span>
+                                    <time dateTime={created_at}>
+                                        {new Date(created_at).toLocaleDateString('ko-KR')}
+                                    </time>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                <div className="workroom-actions">
+                    <button type="button" onClick={() => virtualPicker.current?.close()}>닫기</button>
+                    {!characters && virtualError && (
+                        <button type="button" onClick={() => void openVirtualPicker()}>다시 시도</button>
+                    )}
+                    {virtual && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                eyeTracking.stop()
+                                setVirtual(undefined)
+                                setStatus('마이버추얼을 껐어요.')
+                                virtualPicker.current?.close()
+                            }}
+                        >
+                            마이버추얼 끄기
+                        </button>
+                    )}
+                </div>
+            </dialog>
 
             <dialog className="workroom-full" ref={fullDialog} onClose={() => setFull(undefined)}>
                 {expanded && renderFeed(expanded, false)}

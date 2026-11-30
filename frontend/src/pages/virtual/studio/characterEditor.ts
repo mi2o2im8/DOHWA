@@ -276,7 +276,18 @@ export function blinkAmount(motion: Motion, seconds: number) {
     return Math.max(0, 1 - (phase - 0.108) / 0.142)
 }
 
-export function drawMotion(target: HTMLCanvasElement, editor: Editor, seconds: number) {
+export type EyeClosure = Readonly<{
+    eyeL: number
+    eyeR: number
+    jawOpen?: number
+}>
+
+export function drawMotion(
+    target: HTMLCanvasElement,
+    editor: Editor,
+    seconds: number,
+    liveEyes?: EyeClosure,
+) {
     const g = context(target)
     g.clearRect(0, 0, target.width, target.height)
     g.drawImage(editor.source, 0, 0)
@@ -296,14 +307,26 @@ export function drawMotion(target: HTMLCanvasElement, editor: Editor, seconds: n
     }
 
     const mouth = editor.layers.mouth
-    const mouthPart = mouth.motion.mouth ? sprite(editor, 'mouth') : null
+
+    // 웹캠 입 벌림을 현재 프레임의 입 레이어에만 적용합니다.
+    const jawOpen = liveEyes?.jawOpen
+    const mouthStretch = jawOpen === undefined
+        ? mouth.motion.mouth / 380
+        : Math.max(0, Math.min(1, (jawOpen - 0.10) / 0.65)) * 0.55
+
+    const mouthPart = mouthStretch ? sprite(editor, 'mouth') : null
     if (mouthPart) {
         clearSprite(g, mouthPart)
         const pivot = mouth.pivot ?? { x: mouthPart.x, y: mouthPart.y }
+
         g.save()
         g.translate(pivot.x, pivot.y)
-        g.scale(1, 1 + mouth.motion.mouth / 380)
-        g.drawImage(mouthPart.texture, mouthPart.x - pivot.x, mouthPart.y - pivot.y)
+        g.scale(1, 1 + mouthStretch)
+        g.drawImage(
+            mouthPart.texture,
+            mouthPart.x - pivot.x,
+            mouthPart.y - pivot.y,
+        )
         g.restore()
     }
 
@@ -313,7 +336,8 @@ export function drawMotion(target: HTMLCanvasElement, editor: Editor, seconds: n
         if (!part) continue
         const iris = editor.layers[irisId].motion
         const gaze = iris.gazeX || iris.gazeY ? sprite(editor, irisId) : null
-        const blink = blinkAmount(eye.motion, seconds)
+        // ⭐ 작업방의 실시간 값은 현재 프레임에만 적용합니다.
+        const blink = liveEyes?.[eyeId] ?? blinkAmount(eye.motion, seconds)
         if (!gaze && blink <= 0) continue
 
         const eyeTexture = context(editor.scratch)
