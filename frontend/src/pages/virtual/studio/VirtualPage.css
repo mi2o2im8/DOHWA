@@ -179,3 +179,18 @@
     .dohwa-studio-panel { padding: 10px; }
     .dohwa-studio-stage { min-height: 230px; height: 48vw; }
 }
+
+/* ⭐ 마이캐릭터 등록 */
+.dohwa-studio-registration {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.dohwa-studio-registration p {
+    margin: 0;
+    color: #ab274f;
+}

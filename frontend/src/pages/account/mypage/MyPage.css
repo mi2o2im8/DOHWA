@@ -361,3 +361,61 @@
         border-left: 0;
     }
 }
+
+/* ⭐ 마이캐릭터 목록과 움직임 미리보기 */
+.dohwa-my-characters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+    gap: 16px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dohwa-my-characters li {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 8px;
+}
+
+.dohwa-my-characters img,
+.dohwa-my-characters canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 240px;
+    object-fit: contain;
+}
+
+/* ⭐ 마이캐릭터 수정 및 확대 미리보기 */
+.dohwa-my-character-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.dohwa-my-character-viewer {
+    box-sizing: border-box;
+    width: min(760px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: clamp(12px, 3vw, 20px);
+    border: 1px solid #ddd;
+    border-radius: 10px;
+}
+
+.dohwa-my-character-viewer::backdrop {
+    background: rgb(0 0 0 / 38%);
+}
+
+.dohwa-my-character-viewer canvas {
+    display: block;
+    width: 100%;
+    height: clamp(140px, calc(100dvh - 165px), 520px);
+    object-fit: contain;
+}
+
+.dohwa-my-character-viewer form {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+}

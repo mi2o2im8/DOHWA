@@ -4,7 +4,8 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ChangeEvent, PointerEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { loadMyCharacter, registerCharacter, updateMyCharacter } from './myCharacterService'
 import { brushStroke, changeHistory, createEditor, detectLayers, drawEdit,
     drawMotion, groups, labels, layerIds, loadImage, startEdit } from './characterEditor'
 import type { Editor, LayerId, Motion, Point, Tool } from './characterEditor'
@@ -83,6 +84,26 @@ function LayerSettings({ id, motion, update }: { id: LayerId; motion: Motion; up
 }
 
 export default function VirtualPage() {
+    const [searchParams] = useSearchParams()
+    const characterId = searchParams.get('edit')
+    return <CharacterStudio key={characterId ?? 'create'} characterId={characterId} />
+}
+
+function CharacterStudio({ characterId }: { characterId: string | null }) {
+    const isEditing = characterId !== null
+    const [loadError, setLoadError] = useState('')
+
+    // ⭐ 저장한 그림과 레이어를 제작 화면에 복원
+    useEffect(() => {
+        if (characterId === null) return
+        let active = true
+        void loadMyCharacter(characterId).then(
+            (saved) => { if (active) setEditor(saved) },
+            () => { if (active) setLoadError('캐릭터를 불러오지 못했어요.') },
+        )
+        return () => { active = false }
+    }, [characterId])
+
     // 업로드한 이미지의 구도 확인에 쓰는 값
     // image는 읽어 온 이미지 객체, original은 원본 이미지의 Data URL 문자열
     const [review, setReview] = useState<{ image: HTMLImageElement; original: string }>()
@@ -247,18 +268,64 @@ export default function VirtualPage() {
         if (drag.current?.pointer === event.pointerId) drag.current = null
     }
 
+    // ⭐ 편집 결과를 계정에 등록하고 마이캐릭터 탭으로 이동
+    const navigate = useNavigate()
+    const registration = useRef<{ editor: Editor; id: string } | null>(null)
+    const registrationPending = useRef(false)
+    const [registering, setRegistering] = useState(false)
+    const [registrationError, setRegistrationError] = useState('')
+
+    async function saveCharacter() {
+        if (!editor || detecting || drag.current || registrationPending.current) return
+        registrationPending.current = true
+        setRegistering(true)
+        setRegistrationError('')
+
+        try {
+            if (characterId !== null) {
+                await updateMyCharacter(characterId, editor)
+            } else {
+                if (registration.current?.editor !== editor) {
+                    registration.current = { editor, id: crypto.randomUUID() }
+                }
+                await registerCharacter(registration.current.id, editor)
+            }
+            void navigate('/mypage?tab=character')
+        } catch (error) {
+            setRegistrationError(error instanceof Error ? error.message : '등록에 실패했어요.')
+        } finally {
+            registrationPending.current = false
+            setRegistering(false)
+        }
+    }
+
     const layer = editor?.layers[active]
+    const saveLabel = isEditing ? '변경사항 저장' : '마이캐릭터에 등록'
+    const pendingLabel = isEditing ? '저장 중…' : '등록 중…'
     return <main className="dohwa-studio">
         <header className="dohwa-studio-header">
-            <div><Link to="/virtual">버추얼 갤러리</Link><h1>마이캐릭터 제작</h1></div>
+            <div><Link to="/virtual">버추얼 갤러리</Link><h1>{isEditing ? '마이버추얼 수정' : '마이캐릭터 제작'}</h1></div>
         </header>
-        <div className="dohwa-studio-grid">
+        {isEditing && !editor && (
+            <p role={loadError ? 'alert' : 'status'}>
+                {loadError || '저장한 캐릭터를 불러오는 중이에요.'}
+            </p>
+        )}
+        <div className="dohwa-studio-grid" inert={registering}>
             <aside className="dohwa-studio-panel">
                 <h2>이미지와 레이어</h2>
                 <p>머리부터 허리까지 담긴 상반신 그림을 사용해 주세요.</p>
-                <label className="dohwa-studio-upload">이미지 업로드
-                    <input ref={upload} type="file" accept="image/png,image/jpeg,image/webp" onChange={chooseFile} />
-                </label>
+                {!isEditing && (
+                    <label className="dohwa-studio-upload">
+                        이미지 업로드
+                        <input
+                            ref={upload}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={chooseFile}
+                        />
+                    </label>
+                )}
                 {uploadError && <p role="alert">{uploadError}</p>}
                 <div className="dohwa-studio-original">
                     {editor ? <img src={editor.original} alt="원본 캐릭터" /> : <span>원본 미리보기</span>}
@@ -303,7 +370,7 @@ export default function VirtualPage() {
                             {editor ? <canvas ref={edit} width={editor.source.width} height={editor.source.height}
                                 aria-label="마스크 편집" onPointerDown={pointerDown} onPointerMove={pointerMove}
                                 onPointerUp={endStroke} onPointerCancel={endStroke} onLostPointerCapture={endStroke} />
-                                : <span>이미지를 먼저 올려 주세요.</span>}
+                                : <span>{isEditing ? '저장된 이미지' : '이미지를 먼저 올려 주세요.'}</span>}
                         </div>
                     </figure>
                     <figure>
@@ -322,6 +389,26 @@ export default function VirtualPage() {
                     update={(patch) => { Object.assign(layer.motion, patch); refresh() }} /></fieldset>
                     : <p>이미지를 올리면 설정할 수 있어요.</p>}
             </aside>
+        </div>
+        <div className="dohwa-studio-registration">
+            {registrationError && <p role="alert">{registrationError}</p>}
+            {isEditing && (
+                <button
+                    type="button"
+                    disabled={registering}
+                    onClick={() => void navigate('/mypage?tab=character')}
+                >
+                    취소
+                </button>
+            )}
+            <button
+                type="button"
+                className="dohwa-studio-primary"
+                disabled={!editor || detecting || registering}
+                onClick={() => void saveCharacter()}
+            >
+                {registering ? pendingLabel : saveLabel}
+            </button>
         </div>
         <dialog className="dohwa-studio-review" ref={dialog} aria-labelledby="dohwa-studio-review-title"
             onClose={() => setReview(undefined)}>

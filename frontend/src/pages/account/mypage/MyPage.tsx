@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import type { ChangeEvent, FormEvent, PointerEvent } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { supabase } from '../../../lib/supabase'
 import AccountSettingsPanel from '../settings/AccountSettingsPanel'
+import MyCharactersPanel from './MyCharactersPanel'
 import './MyPage.css'
 
 type Crop = { x: number; y: number; zoom: number }
@@ -497,8 +498,8 @@ function ProfileSettings({ userId, email, emailConfirmed }: {
 
             <section className="mypage-panel" aria-label={activeTab.label}>
                 {publicTab && <p className="mypage-empty">{publicTab.empty}</p>}
-                {activeTab.key === 'character' &&
-                    <Link className="mypage-action" to="/virtual">마이캐릭터 만들기</Link>}
+                {/* ⭐ 본인 마이캐릭터 목록과 움직임 미리보기 */}
+                {activeTab.key === 'character' && <MyCharactersPanel />}
                 {/* ⭐ 기존 계정 설정 탭에 계정 관리 기능 연결 */}
                 {activeTab.key === 'settings' && (
                     <AccountSettingsPanel email={email} emailConfirmed={emailConfirmed} />
