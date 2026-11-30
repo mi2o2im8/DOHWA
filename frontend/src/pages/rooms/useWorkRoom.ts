@@ -26,6 +26,7 @@ type SignalPayload =
 type Signal = SignalPayload & { id: number; sender: string }
 
 type RoomState = {
+    capacity: number
     members: Member[]
     messages: ChatMessage[]
     signals: Signal[]
@@ -58,6 +59,7 @@ function stopStream(stream?: MediaStream) {
 
 // ⭐ 영상과 마이크 트랙을 참여자별 WebRTC 연결에 연결합니다.
 export function useWorkRoom(room: RoomAccess) {
+    const [capacity, setCapacity] = useState(room.capacity ?? 6)
     const [members, setMembers] = useState<Member[]>([])
     const [messages, setMessages] = useState<ChatMessage[]>([])
     const [remote, setRemote] = useState<Record<string, MediaStream>>({})
@@ -217,6 +219,7 @@ export function useWorkRoom(room: RoomAccess) {
                 )
                 if (!active) return
                 setMembers(data.members)
+                setCapacity(data.capacity ?? 6)
                 if (data.messages.length) {
                     after = data.messages[data.messages.length - 1].id
                     setMessages((current) => [...current, ...data.messages])
@@ -290,7 +293,7 @@ export function useWorkRoom(room: RoomAccess) {
     }, [terminated])
 
     return {
-        members, messages, remote, local, headset, speaking,
+        capacity, members, messages, remote, local, headset, speaking,
         connectionStatus, terminated, setHeadset, toggleSource,
     }
 }

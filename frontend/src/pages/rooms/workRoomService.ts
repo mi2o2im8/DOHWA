@@ -1,9 +1,4 @@
-import sunlight from './covers/sunlight.webp'
-import croquis from './covers/croquis.webp'
-import feedback from './covers/feedback.webp'
-import clouds from './covers/clouds.webp'
-import deadline from './covers/deadline.webp'
-
+import { supabase } from '../../lib/supabase'
 export const categories = {
     free: '자유 작업',
     drawing: '드로잉',
@@ -19,78 +14,145 @@ export type PublicRoom = {
     category: Category
     memberCount: number
     capacity: number
-    coverUrl?: string
+    coverUrl?: string | null
     note?: string
     nextRoundAt?: string
     featured?: boolean
 }
 
-type CreateRoom = Pick<PublicRoom, 'name' | 'category'> &
+export const roomCapacities = [1, 2, 3, 4, 5, 6]
+
+type CreateRoom = Pick<PublicRoom, 'name' | 'category' | 'capacity'> &
     ({ visibility: 'public' } | { visibility: 'private'; password: string })
 
-type RoomAccess = { id: string; name: string }
+export type RoomAccess = {
+    id: string
+    name: string
+    peer: string
+    owner: boolean
+    capacity: number
+    roomNumber: string | null
+}
 
-type CreatedRoom = RoomAccess &
-    ({ visibility: 'public' } | { visibility: 'private'; roomNumber: string })
-
-const roundAt = new Date(Date.now() + 168_000).toISOString()
-
-const publicRooms: PublicRoom[] = [
-    { id: 'sunlight', name: '햇살이 드는 오후 작업실', description: '차 한 잔, 그림 한 장, 느긋하게 함께 그려요.', category: 'free', memberCount: 4, capacity: 8, coverUrl: sunlight, note: '웹툰 12화 3컷 밑색 중', featured: true },
-    { id: 'croquis', name: '밤의 크로키 모임', description: '10분씩, 가볍게 선을 긋는 시간.', category: 'drawing', memberCount: 3, capacity: 8, coverUrl: croquis, nextRoundAt: roundAt, featured: true },
-    { id: 'feedback', name: '오늘의 피드백 한 스푼', description: '서로의 그림을 살펴보고 이야기해요.', category: 'feedback', memberCount: 3, capacity: 6, coverUrl: feedback, note: '표정 러프 피드백 구해요', featured: true },
-    { id: 'clouds', name: '혼자여도 같이 그려요', description: '각자 작업하지만, 같은 시간에 함께 집중해요.', category: 'free', memberCount: 2, capacity: 6, coverUrl: clouds },
-    { id: 'deadline', name: '마감 한 컷', description: '마감 전, 마지막 한 컷을 함께 달려요!', category: 'drawing', memberCount: 3, capacity: 5, coverUrl: deadline },
-]
-
-const privateRooms = new Map<string, RoomAccess & { password: string }>()
-let nextRoomNumber = 4218
-
-// ⭐ FastAPI 연동 시 아래 메서드를 서버 요청으로 교체합니다.
-// 데모 방과 비밀번호는 현재 탭 메모리에서만 유지됩니다.
+// ⭐ 목록과 입장 흐름을 FastAPI에 연결합니다.
 export interface WorkRoomService {
     listPublicRooms(): Promise<PublicRoom[]>
-    createRoom(input: CreateRoom): Promise<CreatedRoom>
+    listMyPrivateRooms(): Promise<PublicRoom[]>
+    createRoom(input: CreateRoom): Promise<RoomAccess>
     joinPublicRoom(id: string): Promise<RoomAccess>
     joinPrivateRoom(input: { roomNumber: string; password: string }): Promise<RoomAccess>
 }
 
+export class RoomError extends Error {
+    readonly status: number
+
+    constructor(status: number, message: string) {
+        super(message)
+        this.status = status
+    }
+}
+
+export async function roomRequest<T>(
+    path: string,
+    body?: object,
+    keepalive = false,
+): Promise<T> {
+    const base = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+    const headers = new Headers()
+    if (body) {
+        const { data } = await supabase.auth.getSession()
+        if (!data.session) throw new RoomError(401, '로그인 후 작업방을 이용해 주세요.')
+        headers.set('Authorization', 'Bearer ' + data.session.access_token)
+        headers.set('Content-Type', 'application/json')
+    }
+
+    const response = await fetch(base + '/rooms' + path, {
+        method: body ? 'POST' : 'GET',
+        body: body ? JSON.stringify(body) : undefined,
+        headers,
+        keepalive,
+        signal: AbortSignal.timeout(keepalive ? 3_000 : 15_000),
+    })
+    const result = await response.json()
+    if (!response.ok) {
+        const detail = typeof result.detail === 'string' ? result.detail : '작업방 요청을 처리할 수 없어요.'
+        throw new RoomError(response.status, detail)
+    }
+    return result
+}
+
+function join(reference: string, password?: string, previous?: string) {
+    return roomRequest<RoomAccess>('/' + encodeURIComponent(reference) + '/join', {
+        peer: crypto.randomUUID(),
+        password,
+        previous,
+    })
+}
+
+export function rememberRoom(room: RoomAccess) {
+    sessionStorage.setItem('dohwa.room.' + room.id, room.peer)
+}
+
+export function forgetRoom(id: string) {
+    sessionStorage.removeItem('dohwa.room.' + id)
+}
+
+const restoring = new Map<string, Promise<RoomAccess>>()
+
+export function restoreRoom(id: string) {
+    const pending = restoring.get(id)
+    if (pending) return pending
+    const previous = sessionStorage.getItem('dohwa.room.' + id) ?? undefined
+    const task = join(id, undefined, previous).then((room) => {
+        rememberRoom(room)
+        return room
+    }).finally(() => restoring.delete(id))
+    restoring.set(id, task)
+    return task
+}
+
+export function activeRoomRequest<T>(
+    room: RoomAccess,
+    action: string,
+    body: object = {},
+    query = '',
+    keepalive = false,
+) {
+    const path = '/' + encodeURIComponent(room.id) + '/' + action + '?peer=' + room.peer + query
+    return roomRequest<T>(path, body, keepalive)
+}
+
+// ⭐ 업로드용 이미지를 작은 JPEG로 변환해 서버에 저장합니다.
+export async function prepareRoomCover(file: File) {
+    if (file.size > 10 * 1024 * 1024) throw new Error('대표 이미지는 10MB까지 올릴 수 있어요.')
+    const image = await createImageBitmap(file).catch(() => {
+        throw new Error('대표 이미지를 열 수 없어요.')
+    })
+    try {
+        const scale = Math.min(1, 960 / Math.max(image.width, image.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(image.width * scale))
+        canvas.height = Math.max(1, Math.round(image.height * scale))
+        const context = canvas.getContext('2d')
+        if (!context) throw new Error('대표 이미지를 변환할 수 없어요.')
+        context.fillStyle = '#fff'
+        context.fillRect(0, 0, canvas.width, canvas.height)
+        context.drawImage(image, 0, 0, canvas.width, canvas.height)
+        const cover = canvas.toDataURL('image/jpeg', 0.75)
+        if (cover.length > 360_000) throw new Error('용량이 더 작은 대표 이미지를 선택해 주세요.')
+        return cover
+    } finally {
+        image.close()
+    }
+}
+
 export const workRoomService: WorkRoomService = {
-    async listPublicRooms() {
-        return [...publicRooms]
+    listPublicRooms: () => roomRequest<PublicRoom[]>(''),
+    async listMyPrivateRooms() {
+        const { data } = await supabase.auth.getSession()
+        return data.session ? roomRequest<PublicRoom[]>('/mine', {}) : []
     },
-
-    async createRoom(input) {
-        const room = { id: crypto.randomUUID(), name: input.name }
-
-        if (input.visibility === 'private') {
-            const roomNumber = String(nextRoomNumber++).padStart(6, '0')
-            privateRooms.set(roomNumber, { ...room, password: input.password })
-            return { ...room, visibility: 'private', roomNumber }
-        }
-
-        publicRooms.unshift({
-            ...room,
-            category: input.category,
-            description: '',
-            memberCount: 1,
-            capacity: 8,
-        })
-        return { ...room, visibility: 'public' }
-    },
-
-    async joinPublicRoom(id) {
-        const room = publicRooms.find((item) => item.id === id)
-        if (!room) throw new Error('작업방을 찾을 수 없어요.')
-        if (room.memberCount >= room.capacity) throw new Error('작업방의 정원이 찼어요.')
-        return { id: room.id, name: room.name }
-    },
-
-    async joinPrivateRoom({ roomNumber, password }) {
-        const room = privateRooms.get(roomNumber)
-        if (!room || room.password !== password) {
-            throw new Error('방 번호 또는 비밀번호를 확인해 주세요.')
-        }
-        return { id: room.id, name: room.name }
-    },
+    createRoom: (input) => roomRequest<RoomAccess>('', { ...input, peer: crypto.randomUUID() }),
+    joinPublicRoom: (id) => join(id),
+    joinPrivateRoom: ({ roomNumber, password }) => join(roomNumber, password),
 }

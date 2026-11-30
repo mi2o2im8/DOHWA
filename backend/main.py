@@ -20,13 +20,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, SecretStr, field_validator
 from virtual_character import router as virtual_router
 
+from workrooms import router as workrooms_router
+
 app = FastAPI(title="DOHWA API")
 app.include_router(virtual_router)
+app.include_router(workrooms_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["POST"],
-    allow_headers=["Content-Type"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 

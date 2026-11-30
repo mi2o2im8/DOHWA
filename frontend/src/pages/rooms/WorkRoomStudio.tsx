@@ -4,7 +4,7 @@ import botImage from './covers/room-bot.webp'
 import virtualSample from './covers/room-virtual.webp'
 import { useWorkRoom } from './useWorkRoom'
 import type { Member } from './useWorkRoom'
-import { activeRoomRequest } from './workRoomService'
+import { activeRoomRequest, prepareRoomCover, roomCapacities } from './workRoomService'
 import type { RoomAccess } from './workRoomService'
 import './WorkRoomStudio.css'
 
@@ -94,7 +94,11 @@ function Feed({ member, stream, self, virtual }: {
 
 const resizeHandles = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw']
 
-export default function WorkRoomStudio({ room, onLeave }: { room: RoomAccess; onLeave: () => void }) {
+export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
+    room: RoomAccess
+    invitePassword?: string
+    onLeave: () => void
+}) {
     const media = useWorkRoom(room)
     const [layout, setLayout] = useState<Layout>('single')
     const [selected, setSelected] = useState(room.peer)
@@ -113,12 +117,22 @@ export default function WorkRoomStudio({ room, onLeave }: { room: RoomAccess; on
     const [draft, setDraft] = useState('')
     const [tts, setTts] = useState(false)
     const [status, setStatus] = useState('')
+    const [coverSaving, setCoverSaving] = useState(false)
+    const [coverPreview, setCoverPreview] = useState<string>()
+    const [coverError, setCoverError] = useState('')
+    const [capacityDraft, setCapacityDraft] = useState(media.capacity)
+    const [capacityError, setCapacityError] = useState('')
+    const [capacitySaving, setCapacitySaving] = useState(false)
+    const capacityDialog = useRef<HTMLDialogElement>(null)
+    const coverDialog = useRef<HTMLDialogElement>(null)
+    const coverPicker = useRef<HTMLInputElement>(null)
     const [busy, setBusy] = useState(false)
     const stage = useRef<HTMLDivElement>(null)
     const thumbnails = useRef<HTMLElement>(null)
     const canvas = useRef<HTMLCanvasElement>(null)
     const musicPanel = useRef<HTMLDetailsElement>(null)
     const log = useRef<HTMLDivElement>(null)
+    const invitation = useRef<HTMLDialogElement>(null)
     const confirmation = useRef<HTMLDialogElement>(null)
     const fullDialog = useRef<HTMLDialogElement>(null)
     const previousMessage = useRef(0)
@@ -135,6 +149,7 @@ export default function WorkRoomStudio({ room, onLeave }: { room: RoomAccess; on
     }
     const people = [me, ...media.members.filter((member) => member.id !== room.peer)]
     const participants = [...people, bot]
+    const stackedGrid = layout === 'grid' && participants.length === 2
     const primary = participants.find((member) => member.id === selected) ?? me
     const secondary = participants.find((member) => member.id === second && member.id !== primary.id)
         ?? participants.find((member) => member.id !== primary.id)
@@ -181,7 +196,7 @@ export default function WorkRoomStudio({ room, onLeave }: { room: RoomAccess; on
             workroom?.previousElementSibling,
             workroom?.querySelector('.workroom-heading'),
             workroom?.querySelector('.workroom-toolbar'),
-            workroom?.querySelector('.workroom-music'),
+
             strip,
         ]
         for (const element of observed) {
@@ -265,6 +280,48 @@ export default function WorkRoomStudio({ room, onLeave }: { room: RoomAccess; on
         setStatus(error instanceof Error ? error.message : '요청을 처리하지 못했어요.')
     }
 
+    // ⭐ 방에 접속한 참여자가 목록의 대표 이미지를 변경합니다.
+    async function previewCover(file: File) {
+        try {
+            setCoverError('')
+            setCoverPreview(await prepareRoomCover(file))
+            coverDialog.current?.showModal()
+        } catch (error) {
+            report(error)
+        }
+    }
+
+    async function changeCover() {
+        if (!coverPreview || coverSaving) return
+        setCoverSaving(true)
+        setCoverError('')
+        try {
+            await activeRoomRequest(room, 'cover', { cover: coverPreview })
+            coverDialog.current?.close()
+            setStatus('작업방 대표 이미지를 저장했어요.')
+        } catch (error) {
+            setCoverError(error instanceof Error ? error.message : '이미지를 저장하지 못했어요.')
+        } finally {
+            setCoverSaving(false)
+        }
+    }
+
+    async function saveCapacity(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault()
+        if (capacitySaving) return
+        setCapacitySaving(true)
+        setCapacityError('')
+        try {
+            await activeRoomRequest(room, 'capacity', { capacity: capacityDraft })
+            capacityDialog.current?.close()
+            setStatus('입장 정원을 변경했어요.')
+        } catch (error) {
+            setCapacityError(error instanceof Error ? error.message : '정원을 변경하지 못했어요.')
+        } finally {
+            setCapacitySaving(false)
+        }
+    }
+
     async function send(action: 'messages' | 'dice', event?: FormEvent) {
         event?.preventDefault()
         const body = draft.trim()
@@ -317,7 +374,11 @@ export default function WorkRoomStudio({ room, onLeave }: { room: RoomAccess; on
             const dy = (pointer.clientY - start.y) * (edge.includes('n') ? -1 : 1)
             const horizontal = /[ew]/.test(edge)
             const vertical = /[ns]/.test(edge)
-            if (layout === 'grid') {
+            if (stackedGrid) {
+                const delta = horizontal ? dx : dy * 16 / 9
+                const percent = Math.round((start.width + delta) / area.clientWidth * 100)
+                setSize(Math.max(40, Math.min(100, percent)))
+            } else if (layout === 'grid') {
                 const delta = horizontal && (!vertical || Math.abs(dx) >= Math.abs(dy)) ? dx : dy * 16 / 9
                 const width = Math.max(112, Math.min(area.clientWidth, start.width + delta))
                 setWidths((current) => ({ ...current, [id]: width }))
@@ -410,12 +471,45 @@ export default function WorkRoomStudio({ room, onLeave }: { room: RoomAccess; on
     const nativePip = pip && Boolean(document.pictureInPictureElement)
 
     return (
-        <main className="workroom" data-pinned={pinned}>
+        <main className="workroom" data-pinned={pinned} data-grid={layout === 'grid'}>
             <small>작업방 / 화면공유</small>
             <div className="workroom-heading">
                 <div className="workroom-actions">
                     <h1>{room.name}</h1>
-                    <span className="workroom-count">{people.length}/6명</span>
+                    <span className="workroom-count">{people.length}/{media.capacity}명</span>
+                    {room.owner && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setCapacityDraft(media.capacity)
+                                setCapacityError('')
+                                capacityDialog.current?.showModal()
+                            }}
+                        >
+                            정원 설정
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        disabled={coverSaving}
+                        onClick={() => coverPicker.current?.click()}
+                    >
+                        {coverSaving ? '이미지 저장 중…' : '대표 이미지 변경'}
+                    </button>
+                    <input
+                        ref={coverPicker}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        hidden
+                        onChange={(event) => {
+                            const file = event.currentTarget.files?.[0]
+                            event.currentTarget.value = ''
+                            if (file) void previewCover(file)
+                        }}
+                    />
+                    {room.owner && room.roomNumber && (
+                        <button onClick={() => invitation.current?.showModal()}>초대 정보</button>
+                    )}
                 </div>
                 <div className="workroom-actions">
                     <label>
@@ -456,7 +550,13 @@ export default function WorkRoomStudio({ room, onLeave }: { room: RoomAccess; on
 
             <div className="workroom-columns">
                 <section className="workroom-panel workroom-share" aria-label="공유 화면">
-                    <div ref={stage} className="workroom-stage" data-layout={layout} style={stageStyle}>
+                    <div
+                        ref={stage}
+                        className="workroom-stage"
+                        data-layout={layout}
+                        data-stacked={stackedGrid}
+                        style={stageStyle}
+                    >
                         {layout === 'grid'
                             ? participants.map((member) => renderFeed(member, true))
                             : renderFeed(primary, true)}
@@ -535,36 +635,39 @@ export default function WorkRoomStudio({ room, onLeave }: { room: RoomAccess; on
                         )}
                     </div>
 
-                    <details className="workroom-music" ref={musicPanel}>
-                        <summary>음악봇</summary>
-                        <div className="workroom-actions">
-                            <label>
-                                내 기기 음원
-                                <input
-                                    type="file"
-                                    accept="audio/*"
-                                    onChange={(event) => {
-                                        const file = event.target.files?.[0]
-                                        if (file) setMusic(URL.createObjectURL(file))
-                                    }}
-                                />
-                            </label>
-                            {music && <audio src={music} controls muted={!media.headset} />}
-                            {musicSearch && (
-                                <a
-                                    href={'https://www.youtube.com/results?search_query=' + encodeURIComponent(musicSearch)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                >
-                                    유튜브에서 찾기
-                                </a>
-                            )}
-                        </div>
-                    </details>
+
                 </section>
 
                 <aside className="workroom-panel workroom-chat">
-                    <h2>채팅</h2>
+                    <div className="workroom-chat-heading">
+                        <h2>채팅</h2>
+                        <details className="workroom-music" ref={musicPanel}>
+                            <summary>음악봇</summary>
+                            <div className="workroom-actions">
+                                <label>
+                                    내 기기 음원
+                                    <input
+                                        type="file"
+                                        accept="audio/*"
+                                        onChange={(event) => {
+                                            const file = event.target.files?.[0]
+                                            if (file) setMusic(URL.createObjectURL(file))
+                                        }}
+                                    />
+                                </label>
+                                {music && <audio src={music} controls muted={!media.headset} />}
+                                {musicSearch && (
+                                    <a
+                                        href={'https://www.youtube.com/results?search_query=' + encodeURIComponent(musicSearch)}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        유튜브에서 찾기
+                                    </a>
+                                )}
+                            </div>
+                        </details>
+                    </div>
                     <div className="workroom-log" ref={log} role="log" aria-label="작업방 채팅">
                         {media.messages.map((message) => (
                             <article key={message.id}>
@@ -625,6 +728,94 @@ export default function WorkRoomStudio({ room, onLeave }: { room: RoomAccess; on
             <dialog className="workroom-full" ref={fullDialog} onClose={() => setFull(undefined)}>
                 {expanded && renderFeed(expanded, false)}
                 <button onClick={() => fullDialog.current?.close()}>전체보기 닫기</button>
+            </dialog>
+
+            {room.owner && room.roomNumber && (
+                <dialog className="workroom-confirm" ref={invitation}>
+                    <h2>초대 정보</h2>
+                    <p>방 번호 {room.roomNumber}</p>
+                    {!invitePassword && <p>방을 만들 때 설정한 비밀번호를 함께 알려주세요.</p>}
+                    <div className="workroom-actions">
+                        <button onClick={() => invitation.current?.close()}>닫기</button>
+                        <button
+                            onClick={() => {
+                                const info = '방 번호: ' + room.roomNumber
+                                const text = invitePassword ? info + '\n비밀번호: ' + invitePassword : info
+                                void navigator.clipboard.writeText(text).then(() => {
+                                    invitation.current?.close()
+                                    setStatus(invitePassword ? '초대 정보를 복사했어요.' : '방 번호를 복사했어요.')
+                                }).catch(report)
+                            }}
+                        >
+                            {invitePassword ? '방 번호와 비밀번호 복사' : '방 번호 복사'}
+                        </button>
+                    </div>
+                </dialog>
+            )}
+
+            {room.owner && (
+                <dialog
+                    ref={capacityDialog}
+                    className="workroom-confirm"
+                    aria-labelledby="workroom-capacity-title"
+                    onCancel={(event) => {
+                        if (capacitySaving) event.preventDefault()
+                    }}
+                >
+                    <h2 id="workroom-capacity-title">입장 정원 설정</h2>
+                    <form onSubmit={saveCapacity}>
+                        <p>현재 {people.length}명이 참여 중이에요.</p>
+                        <div className="workroom-actions">
+                            <select
+                                aria-label="입장 정원"
+                                value={capacityDraft}
+                                disabled={capacitySaving}
+                                onChange={(event) => setCapacityDraft(Number(event.target.value))}
+                            >
+                                {roomCapacities.map((count) => (
+                                    <option key={count} value={count} disabled={count < people.length}>
+                                        {count}명
+                                    </option>
+                                ))}
+                            </select>
+                            <button
+                                type="button"
+                                disabled={capacitySaving}
+                                onClick={() => capacityDialog.current?.close()}
+                            >
+                                취소
+                            </button>
+                            <button className="workroom-primary" disabled={capacitySaving}>저장</button>
+                        </div>
+                        {capacityError && <p role="alert">{capacityError}</p>}
+                    </form>
+                </dialog>
+            )}
+
+            <dialog
+                ref={coverDialog}
+                className="workroom-confirm workroom-cover-preview"
+                aria-labelledby="workroom-cover-preview-title"
+                onClose={() => setCoverPreview(undefined)}
+                onCancel={(event) => {
+                    if (coverSaving) event.preventDefault()
+                }}
+            >
+                <h2 id="workroom-cover-preview-title">대표 이미지 미리보기</h2>
+                {coverPreview && <img src={coverPreview} alt="선택한 작업방 대표 이미지" />}
+                {coverError && <p role="alert">{coverError}</p>}
+                <div className="workroom-actions">
+                    <button disabled={coverSaving} onClick={() => coverDialog.current?.close()}>
+                        취소
+                    </button>
+                    <button
+                        className="workroom-primary"
+                        disabled={coverSaving}
+                        onClick={() => void changeCover()}
+                    >
+                        {coverSaving ? '저장 중…' : '저장'}
+                    </button>
+                </div>
             </dialog>
 
             <dialog className="workroom-confirm" ref={confirmation}>

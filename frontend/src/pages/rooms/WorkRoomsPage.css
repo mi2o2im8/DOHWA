@@ -80,14 +80,22 @@
     background: linear-gradient(130deg, #e8d7fa, #fff5ec);
 }
 
-.work-rooms-card-featured .work-rooms-cover { flex: 1 0 108px; }
+/* ⭐ 대표 카드는 이미지 프레임을 카드의 안쪽 너비에 맞춥니다. */
+.work-rooms-card-featured .work-rooms-cover {
+    flex: 1 0 108px;
+    align-self: stretch;
+    width: 100%;
+}
 .work-rooms-card-featured:first-child .work-rooms-cover { min-height: 230px; }
 
 .work-rooms-cover img {
     position: absolute;
     inset: 0;
+    display: block;
     width: 100%;
+    max-width: none;
     height: 100%;
+    margin: 0;
     object-fit: cover;
 }
 

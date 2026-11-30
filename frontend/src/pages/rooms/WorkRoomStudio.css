@@ -1,13 +1,13 @@
 /* 작업방과 상단 조작 */
 .workroom {
-    --room-purple: #7335ad;
-    --room-border: #e1d6ef;
+    --room-accent: #008006;
+    --room-border: #e0e3e7;
     --room-gap: 12px;
     width: 100%;
     min-height: calc(100dvh - 80px);
     padding: 12px clamp(10px, 1.1vw, 22px) 16px;
-    background: #f8f5fc;
-    color: #22192f;
+    background: #f6f7f8;
+    color: #21252b;
     text-align: left;
     box-sizing: border-box;
 }
@@ -28,7 +28,7 @@
 
 .workroom small,
 .workroom time {
-    color: #6d617a;
+    color: #555d66;
 }
 
 .workroom-heading,
@@ -47,8 +47,8 @@
 .workroom-count {
     border-radius: 20px;
     padding: 3px 9px;
-    background: #eee4fa;
-    color: #6726a0;
+    background: #e9ecef;
+    color: #374151;
 }
 
 .workroom button,
@@ -65,15 +65,15 @@
 
 .workroom button[aria-pressed="true"],
 .workroom .workroom-primary {
-    background: var(--room-purple);
-    border-color: var(--room-purple);
+    background: var(--room-accent);
+    border-color: var(--room-accent);
     color: #fff;
 }
 
 .workroom button:focus-visible,
 .workroom input:focus-visible,
 .workroom select:focus-visible {
-    outline: 2px solid var(--room-purple);
+    outline: 2px solid var(--room-accent);
     outline-offset: 2px;
 }
 
@@ -89,7 +89,7 @@
 
 .workroom-scale input {
     width: 95px;
-    accent-color: var(--room-purple);
+    accent-color: var(--room-accent);
 }
 
 /* ⭐ 첫 렌더링부터 프레임과 음악봇이 같은 내부 너비를 사용합니다. */
@@ -156,7 +156,7 @@
     overflow: hidden;
     isolation: isolate;
     border-radius: 7px;
-    background: #34303e;
+    background: #25282c;
     color: #fff;
 }
 
@@ -180,7 +180,7 @@
     width: clamp(38px, 18%, 84px);
     aspect-ratio: 1;
     border-radius: 50%;
-    background: #59476e;
+    background: #444b52;
     font-size: clamp(15px, 2vw, 30px);
 }
 
@@ -189,7 +189,7 @@
     position: absolute;
     border-radius: 14px;
     padding: 3px 7px;
-    background: #221e2ddd;
+    background: #1b1e22dd;
     font-size: 11px;
 }
 
@@ -339,7 +339,7 @@
     width: 100%;
     padding: 6px 8px;
     border-radius: 7px;
-    background: #f5effc;
+    background: #f3f4f5;
     box-sizing: border-box;
 }
 
@@ -390,7 +390,7 @@
 .workroom-composer input {
     width: 100%;
     min-width: 0;
-    background: #f9f6fc;
+    background: #f7f8f9;
 }
 
 .workroom-composer .workroom-primary {
@@ -418,7 +418,7 @@
 }
 
 .workroom .workroom-thumbnail[aria-pressed="true"] {
-    border-color: var(--room-purple);
+    border-color: var(--room-accent);
 }
 
 .workroom-thumbnail .workroom-feed {
@@ -427,7 +427,7 @@
 
 .workroom .workroom-status {
     margin-top: 8px;
-    color: #675574;
+    color: #555d66;
 }
 
 .workroom-pip {
@@ -468,7 +468,7 @@
 .workroom-full:fullscreen {
     width: 100%;
     height: 100%;
-    background: #34303e;
+    background: #25282c;
 }
 
 .workroom-full:fullscreen .workroom-feed {
@@ -478,7 +478,7 @@
 }
 
 .workroom dialog::backdrop {
-    background: #181121bb;
+    background: #14171abb;
 }
 
 .workroom-confirm p {
@@ -532,4 +532,89 @@
     color-scheme: light;
     font-size: 14px;
     line-height: 1.45;
+}
+
+/* ⭐ 화면 높이를 공유 패널과 채팅에 사용합니다. */
+.workroom-stage {
+    height: min(var(--frame-height, 100dvh), var(--stage-limit, max(128px, calc(100dvh - 310px))));
+}
+
+.workroom[data-grid="true"] .workroom-columns {
+    min-height: max(300px, calc(100dvh - 215px));
+}
+
+.workroom[data-grid="true"] .workroom-share {
+    display: flex;
+    flex-direction: column;
+}
+
+.workroom-stage[data-layout="grid"] {
+    flex: 1;
+    align-content: center;
+}
+
+/* ⭐ 타일 두 개는 공유 영역의 높이를 반씩 나눠 위아래로 배치합니다. */
+.workroom-stage[data-stacked="true"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(120px, 1fr));
+    min-height: 248px;
+}
+
+.workroom-stage[data-stacked="true"] > .workroom-feed {
+    width: calc(100% * var(--tile-scale));
+    height: 100%;
+    justify-self: center;
+    aspect-ratio: auto;
+}
+
+.workroom-stage[data-stacked="true"] > .workroom-feed[data-member="bot"] {
+    background: #f5f3ef;
+}
+
+.workroom-stage[data-stacked="true"] .workroom-bot {
+    object-fit: contain;
+}
+
+/* 채팅 제목 행의 음악봇과 대표 이미지 미리보기 */
+.workroom-chat-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--room-border);
+}
+
+.workroom-chat-heading h2 {
+    padding: 0;
+    border: 0;
+}
+
+.workroom-chat-heading .workroom-music {
+    width: auto;
+    max-width: 75%;
+}
+
+.workroom-music input,
+.workroom-music audio {
+    max-width: 100%;
+}
+
+.workroom-cover-preview img {
+    display: block;
+    width: min(520px, 78vw);
+    max-height: 62dvh;
+    margin: 12px 0;
+    object-fit: contain;
+}
+
+.workroom-cover-preview .workroom-actions {
+    justify-content: flex-end;
+}
+
+@media (max-width: 650px) {
+    .workroom-stage {
+        height: min(var(--frame-height, 52vw), 42dvh);
+    }
 }
