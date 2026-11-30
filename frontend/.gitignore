@@ -1,6 +1,3 @@
-# 작업방 서버 데이터
-/backend/workrooms.sqlite3*
-
 # Logs
 logs
 *.log
