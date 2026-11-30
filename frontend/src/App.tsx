@@ -13,6 +13,8 @@ import CommunityWritePage from './pages/community/CommunityWritePage'
 
 // 작업방
 import RoomsPage from './pages/RoomsPage'
+// import WorkRoomStudio from './pages/rooms/WorkRoomStudio'
+
 // 클립
 import ClipsPage from './pages/ClipsPage'
 // 작가 찾기
@@ -68,6 +70,7 @@ function App() {
 
                 {/* 작업방 */}
                 <Route path='/rooms' element={<RoomsPage />} />
+
                 {/* 클립 */}
                 <Route path='/clip' element={<ClipsPage />} />
                 {/* 작가 찾기 */}

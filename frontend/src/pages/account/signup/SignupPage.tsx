@@ -4,7 +4,7 @@ import { useRef, useState } from "react"
 // 회원가입 버튼 연속 클릭시 중복 요청 막는 역할
 import type { FormEvent } from "react"
 import { supabase } from "../../../lib/supabase"
-import { replace, useNavigate } from "react-router"
+import { useNavigate } from "react-router"
 import './SignupPage.css'
 
 async function postSignupApi(path: string, body: Record<string, unknown>) {
