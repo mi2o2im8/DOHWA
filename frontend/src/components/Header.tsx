@@ -19,7 +19,11 @@ function Header() {
         return () => subscription.unsubscribe()
     }, [])
 
-    const email = session?.user.email
+    // ⭐ 헤더에는 계정 이메일 대신 닉네임 첫 글자만 표시
+    const nickname = session?.user.user_metadata.nickname
+    const profileInitial = typeof nickname === 'string'
+        ? Array.from(nickname.trim())[0]?.toUpperCase() || '나'
+        : '나'
 
     return (
         <header className="header">
@@ -31,7 +35,7 @@ function Header() {
                 </Link>
 
                 {/* 상단 가로 메뉴 */}
-                <nav className="header-nav">
+                <nav className="header-nav" aria-label="주 메뉴">
                     <NavLink to="/" end>홈</NavLink>
                     <NavLink to="/rooms">작업방</NavLink>
                     <NavLink to="/virtual">버추얼</NavLink>
@@ -61,16 +65,9 @@ function Header() {
                         </button>
                     )}
 
-                    <Link to="/notifications" aria-label="알림">
-                        ♧
+                    <Link to="/notifications" className="header-notifications" aria-label="알림">
+                        <span aria-hidden="true">♧</span>
                     </Link>
-
-                    {/* 로그인한 계정 표시 */}
-                    {email && (
-                        <span className="header-user-email" title={email}>
-                            {email}
-                        </span>
-                    )}
 
                     {/* 로그인 상태에 따라 프로필 버튼 경로 변경 */}
                     {session !== undefined && (
@@ -79,7 +76,7 @@ function Header() {
                             className="user-circle"
                             aria-label={session ? '마이페이지' : '로그인'}
                         >
-                            {session ? email?.charAt(0).toUpperCase() || '나' : '나'}
+                            {profileInitial}
                         </Link>
                     )}
                 </div>

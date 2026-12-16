@@ -1,0 +1,11 @@
+Pixelarticons · halfmage · MIT
+프로젝트 https://github.com/halfmage/pixelarticons
+라이선스 https://github.com/halfmage/pixelarticons/blob/master/LICENSE
+원본 SVG
+https://github.com/halfmage/pixelarticons/blob/master/svg/folder.svg
+https://github.com/halfmage/pixelarticons/blob/master/svg/heart.svg
+https://github.com/halfmage/pixelarticons/blob/master/svg/video.svg
+https://github.com/halfmage/pixelarticons/blob/master/svg/image.svg
+https://github.com/halfmage/pixelarticons/blob/master/svg/message.svg
+https://github.com/halfmage/pixelarticons/blob/master/svg/notes.svg
+원본 SVG를 그대로 제공하며 배경색은 HomePage.css에서 적용합니다.

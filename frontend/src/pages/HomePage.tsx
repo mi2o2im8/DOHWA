@@ -4,47 +4,68 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import './HomePage.css'
 
-// 이미지 불러오기
-// home-artwork 폴더의 WebP 파일을 화면에서 쓸 이미지 주소로 가져온다.
-const artwork = import.meta.glob<string>('./home-artwork/*.webp', {
+// ⭐ 실제 홈 콘텐츠를 연결할 때 사용하는 카드 데이터
+type HomeCard = {
+  id: string
+  title: string
+  detail?: string
+  label?: string
+  href?: string
+  imageUrl?: string
+}
+
+type HomePageProps = {
+  rooms?: readonly HomeCard[]
+  clips?: readonly HomeCard[]
+  artists?: readonly HomeCard[]
+  stories?: readonly HomeCard[]
+}
+
+const emptyCards: readonly HomeCard[] = []
+
+// ⭐ 이 폴더에 실제 이미지 파일을 넣으면 해당 홈 프레임에 표시
+const homeImages = import.meta.glob<string>('./home-images/*.{webp,png,jpg,jpeg,avif}', {
   eager: true,
   query: '?url',
   import: 'default',
 })
 
-// 작업방 카드에 표시할 샘플 데이터
-const rooms = [
-  { title: '여름 빛과 색, 함께 그려요', description: '햇살이 드는 오후 작업실' },
-  { title: '도시의 저녁, 감성 일러스트', description: '밤의 크로키 모임' },
-  { title: '나만의 작업 공간 그리기', description: '느긋한 그림 라운지' },
-]
+function findHomeImage(slot: string) {
+  return ['webp', 'png', 'jpg', 'jpeg', 'avif']
+    .map(extension => homeImages[`./home-images/${slot}.${extension}`])
+    .find(Boolean)
+}
 
-// 홈에 보여줄 도화 클립 2개의 샘플 데이터
-const clips = [
-  { title: '판타지 배경 일러스트, 이렇게 그려요', creator: '소라비' },
-  { title: '빛과 분위기로 그리는 인물 일러스트', creator: '나유' },
-]
+// ⭐ 출처와 라이선스는 public/home-icons에 보관
+function TitleIcon({ name }: { name: string }) {
+  return (
+    <img
+      className={`dohwa-home__title-icon dohwa-home__title-icon--${name}`}
+      src={`${import.meta.env.BASE_URL}home-icons/${name}.svg`}
+      alt=""
+      aria-hidden="true"
+    />
+  )
+}
 
-// 작가 갤러리 타일 6개의 이름과 분야
-const artists = [
-  ['수채', '일러스트'],
-  ['연두', '캐릭터'],
-  ['복숭아', '디지털 드로잉'],
-  ['수채', '배경'],
-  ['연두', '크로키'],
-  ['복숭아', '작업 일기'],
-]
+function MediaFrame({ imageUrl }: { imageUrl?: string }) {
+  return (
+    <div className="dohwa-home__media" aria-hidden="true">
+      {imageUrl && <img src={imageUrl} alt="" loading="lazy" draggable={false} />}
+    </div>
+  )
+}
 
-// 창작자들의 이야기 카드 5개의 샘플 데이터
-const stories = [
-  { title: '오후의 빛을 담아봤어요', category: '그림 공유', creator: '수채' },
-  { title: '캐릭터 작업 과정, 함께 봐요', category: '작업 과정', creator: '연두' },
-  { title: '이 색 조합은 어떤가요?', category: '질문 / 피드백', creator: '복숭아' },
-  { title: '작업실 창가에서 그린 풍경', category: '그림 공유', creator: '수채' },
-  { title: '밤 장면의 색감을 고민 중이에요', category: '질문 / 피드백', creator: '연두' },
-]
+function HomePage({
+  rooms = emptyCards,
+  clips = emptyCards,
+  artists = emptyCards,
+  stories = emptyCards,
+}: HomePageProps) {
+  // 데이터가 없을 때도 기존 빈 작업방 프레임이 움직이도록 유지
+  const roomSlots = rooms.length ? rooms : [null, null]
+  const canAutoMove = roomSlots.length > 1
 
-function HomePage() {
   // 작업방 카드가 보이는 영역과 실제로 이동하는 카드 줄
   const roomViewport = useRef<HTMLDivElement>(null)
   const roomTrack = useRef<HTMLDivElement>(null)
@@ -61,7 +82,7 @@ function HomePage() {
     const viewport = roomViewport.current
     const track = roomTrack.current
     const group = track?.firstElementChild
-    if (!viewport || !track || !group) return
+    if (!canAutoMove || !viewport || !track || !group) return
 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     function updateMotionPreference() {
@@ -162,7 +183,7 @@ function HomePage() {
       window.cancelAnimationFrame(preferenceFrame)
       window.cancelAnimationFrame(frame)
     }
-  }, [])
+  }, [canAutoMove, roomSlots.length])
 
   // 페이지를 내리면 갤러리의 두 줄이 서로 반대 방향으로 이동한다.
   useEffect(() => {
@@ -175,7 +196,7 @@ function HomePage() {
 
     function update() {
       frame = 0
-      if (motion.matches || gallery?.contains(document.activeElement)) return
+      if (!artists.length || motion.matches || gallery?.contains(document.activeElement)) return
       const bounds = gallery?.getBoundingClientRect()
       if (!bounds) return
       const viewport = document.documentElement.clientHeight
@@ -202,185 +223,135 @@ function HomePage() {
       motion.removeEventListener('change', schedule)
       window.cancelAnimationFrame(frame)
     }
-  }, [])
+  }, [artists.length])
 
+  // ⭐ 1차 홈 배치를 유지하고 실제 데이터가 없는 영역은 빈 프레임만 렌더링
   return (
     <main className="dohwa-home">
-      {/* 작업방 소개와 작업방 전체 보기 */}
-      <section className="dohwa-home__content" aria-labelledby="home-rooms-title">
-        <div className="dohwa-home__heading">
-          <div>
-            <h1 id="home-rooms-title">지금, <em>같이</em> 그릴까요?</h1>
-            <p>도화의 작업실에서 작가들과 함께 창작하고 영감을 나누세요.</p>
-          </div>
-          <Link to="/rooms">작업방 전체 보기 →</Link>
-        </div>
+      <div className="dohwa-home__grid">
+        <section className="dohwa-home__window dohwa-home__rooms" aria-labelledby="home-rooms-title">
+          <h1 id="home-rooms-title"><TitleIcon name="folder" /><span>지금, <em>같이</em> 그릴까요?</span></h1>
+          <p>도화의 작업실에서 작가들과 함께 창작하고 영감을 나누세요.</p>
 
-        {/* 같은 카드 묶음을 두 번 이어 붙여 자동 이동이 끊기지 않게 한다. */}
-        <div className="dohwa-home__room-viewport" ref={roomViewport}>
-          <div className="dohwa-home__room-track" ref={roomTrack}>
-            {[false, true].map(duplicate => (
-              <div
-                className="dohwa-home__room-group"
-                key={String(duplicate)}
-                aria-hidden={duplicate || undefined}
-              >
-                {rooms.map((room, index) => (
-                  <article className="dohwa-home__room" key={room.title}>
-                    <img
-                      src={artwork[`./home-artwork/rooms-${index + 1}.webp`]}
-                      alt=""
-                      draggable={false}
-                    />
-                    <div className="dohwa-home__room-body">
-                      <span className="dohwa-home__tag">작업실</span>
-                      <h2>{room.title}</h2>
-                      <div className="dohwa-home__room-footer">
-                        <span>{room.description}</span>
-                        <Link to="/rooms" tabIndex={duplicate ? -1 : undefined}>둘러보기</Link>
-                      </div>
+          <div className="dohwa-home__room-viewport" ref={roomViewport}>
+            <div className="dohwa-home__room-track" ref={roomTrack}>
+              {(canAutoMove ? [false, true] : [false]).map(duplicate => (
+                <div className="dohwa-home__room-group" key={String(duplicate)} aria-hidden={duplicate || undefined}>
+                  {roomSlots.map((room, index) => (
+                    <article className="dohwa-home__room" key={room?.id ?? index}>
+                      <MediaFrame imageUrl={room?.imageUrl || findHomeImage(`room-${index + 1}`)} />
+                      {room && <div className="dohwa-home__room-body">
+                        {room.label && <span className="dohwa-home__tag">{room.label}</span>}
+                        <h2>{room.title}</h2>
+                        <div className="dohwa-home__room-footer">
+                          {room.detail && <small>{room.detail}</small>}
+                          <Link className="dohwa-home__button" to={room.href ?? '/rooms'} tabIndex={duplicate ? -1 : undefined}>
+                            둘러보기
+                          </Link>
+                        </div>
+                      </div>}
+                    </article>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+
+
+          <div className="dohwa-home__controls">
+            <button
+              className="dohwa-home__button"
+              type="button"
+              disabled={!canAutoMove}
+              onClick={() => {
+                roomPaused.current = !paused
+                setPaused(!paused)
+              }}
+            >
+              {paused || !canAutoMove ? '자동 이동 재생' : '자동 이동 멈추기'}
+            </button>
+            <Link className="dohwa-home__button" to="/rooms">작업방 전체 보기 →</Link>
+          </div>
+        </section>
+
+        <section className="dohwa-home__window dohwa-home__clips" aria-labelledby="home-clips-title">
+          <h2 id="home-clips-title"><TitleIcon name="video" /><span>도화 클립</span></h2>
+          <p>그리는 과정과 작가의 이야기를 짧은 영상으로 만나보세요.</p>
+          <div className="dohwa-home__clip-list">
+            {clips.length ? clips.slice(0, 2).map((clip, index) => (
+              <Link className="dohwa-home__clip" to={clip.href ?? '/clip'} key={clip.id}>
+                <MediaFrame imageUrl={clip.imageUrl || findHomeImage(`clip-${index + 1}`)} />
+                <strong>{clip.title}</strong>
+                {clip.detail && <small>{clip.detail}</small>}
+              </Link>
+            )) : [0, 1].map(slot => <MediaFrame key={slot} imageUrl={findHomeImage(`clip-${slot + 1}`)} />)}
+          </div>
+          <Link className="dohwa-home__button dohwa-home__footer" to="/clip">클립 전체 보기 →</Link>
+        </section>
+
+        <section className="dohwa-home__window dohwa-home__virtual" aria-labelledby="home-virtual-title">
+          <h2 id="home-virtual-title"><TitleIcon name="heart" /><span>나만의 버추얼 캐릭터로 창작 활동을 더 특별하게</span></h2>
+          <MediaFrame imageUrl={findHomeImage('virtual')} />
+          <p>내 그림으로 움직이는 캐릭터를 만들어 보세요.</p>
+          <Link className="dohwa-home__button dohwa-home__footer" to="/virtual/create">마이 버추얼 제작하기 →</Link>
+        </section>
+
+        {/* 기존 갤러리와 같이 위아래 두 줄로 배치한다. */}
+        <section className="dohwa-home__window dohwa-home__gallery" ref={artistGallery} aria-labelledby="home-gallery-title">
+          <h2 id="home-gallery-title"><TitleIcon name="image" /><span>작가 갤러리</span></h2>
+          <p>도화의 작가들이 만든 일러스트를 감상해 보세요.</p>
+          {[firstArtistRow, secondArtistRow].map((row, rowIndex) => {
+            const works = artists.slice(rowIndex * 3, rowIndex * 3 + 3)
+
+            return (
+              <div className="dohwa-home__artist-row" ref={row} key={rowIndex}>
+                {works.length ? works.map((work, index) => (
+                  <Link className="dohwa-home__artist-tile" to={work.href ?? '/artist'} key={work.id}>
+                    <MediaFrame imageUrl={work.imageUrl || findHomeImage(`gallery-${rowIndex * 3 + index + 1}`)} />
+                    <div className="dohwa-home__artist-caption">
+                      <strong>{work.title}</strong>
+                      {work.detail && <small>{work.detail}</small>}
+                      <span aria-hidden="true">↗</span>
                     </div>
-                  </article>
+                  </Link>
+                )) : [0, 1, 2].map(slot => (
+                  <div className="dohwa-home__artist-tile" key={slot}><MediaFrame imageUrl={findHomeImage(`gallery-${rowIndex * 3 + slot + 1}`)} /></div>
                 ))}
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* 작업방 카드 자동 이동 정지·재생 버튼 */}
-        <div className="dohwa-home__controls">
-          <button type="button" onClick={() => {
-            roomPaused.current = !paused
-            setPaused(!paused)
-          }}>
-            {paused ? '자동 이동 재생' : '자동 이동 멈추기'}
-          </button>
-        </div>
-      </section>
-
-      <div className="dohwa-home__content dohwa-home__discovery">
-        {/* 왼쪽 영역에 표시하는 도화 클립 미리보기 2개 */}
-        <section aria-labelledby="home-clips-title">
-          <div className="dohwa-home__heading">
-            <div>
-              <h2 id="home-clips-title">도화 클립</h2>
-              <p>그리는 과정과 작가의 이야기를 짧은 영상으로 만나보세요.</p>
-            </div>
-            <Link to="/clip">클립 전체 보기 →</Link>
-          </div>
-          <div className="dohwa-home__clips">
-            {clips.map((clip, index) => (
-              <Link to="/clip" className="dohwa-home__clip" key={clip.title}>
-                <div className="dohwa-home__clip-image">
-                  <img
-                    src={artwork[`./home-artwork/clips-${index + 1}.webp`]}
-                    alt=""
-                    loading="lazy"
-                  />
-                  <span aria-hidden="true">▶</span>
-                </div>
-                <strong>{clip.title}</strong>
-                <small>{clip.creator}</small>
-              </Link>
-            ))}
-          </div>
+            )
+          })}
+          <Link className="dohwa-home__button dohwa-home__footer" to="/artist">작가 둘러보기 →</Link>
         </section>
 
-        {/* 오른쪽 버추얼 소개 카드와 제작 화면으로 가는 버튼 */}
-        <section className="dohwa-home__virtual" aria-labelledby="home-virtual-title">
-          <img
-            src={artwork['./home-artwork/virtual-1.webp']}
-            alt=""
-            loading="lazy"
-          />
-          <div>
-            <h2 id="home-virtual-title">
-              나만의 버추얼 캐릭터로
-              <br />
-              창작 활동을 더 특별하게
-            </h2>
-            <p>내 그림으로 움직이는 캐릭터를 만들어 보세요.</p>
-            <Link to="/virtual/create">마이 버추얼 제작하기 →</Link>
+        <section className="dohwa-home__window dohwa-home__community" aria-labelledby="home-stories-title">
+          <h2 id="home-stories-title"><TitleIcon name="message" /><span>창작자들의 이야기</span></h2>
+          <p>작은 질문도, 오늘 완성한 그림도 편하게 나눠요.</p>
+          <div className="dohwa-home__stories">
+            {stories.length ? stories.slice(0, 5).map((story, index) => (
+              <Link className="dohwa-home__story" to={story.href ?? '/community'} key={story.id}>
+                <MediaFrame imageUrl={story.imageUrl || findHomeImage(`community-${index + 1}`)} />
+                <div>
+                  {story.label && <span className="dohwa-home__tag">{story.label}</span>}
+                  <h3>{story.title}</h3>
+                  {story.detail && <small>{story.detail}</small>}
+                </div>
+              </Link>
+            )) : [0, 1, 2, 3, 4].map(slot => (
+              <div className="dohwa-home__story" key={slot}><MediaFrame imageUrl={findHomeImage(`community-${slot + 1}`)} /></div>
+            ))}
           </div>
+          <Link className="dohwa-home__button dohwa-home__footer" to="/community">커뮤니티 전체 보기 →</Link>
+        </section>
+
+        <section className="dohwa-home__window dohwa-home__novel" aria-labelledby="home-novel-title">
+          <h2 id="home-novel-title"><TitleIcon name="notes" /><span>캐릭터와 이어가는 이야기</span></h2>
+          <p>내 캐릭터와 대사, 선택지로 만드는 작은 비주얼노벨.</p>
+          <div className="dohwa-home__novel-banner">
+            <Link className="dohwa-home__button" to="/story">이야기 시작하기 →</Link>
+          </div>
+          <Link className="dohwa-home__button dohwa-home__footer" to="/story">스토리 둘러보기 →</Link>
         </section>
       </div>
-
-      {/* 스크롤에 따라 반대 방향으로 움직이는 작가 갤러리 */}
-      <section className="dohwa-home__gallery" ref={artistGallery} aria-labelledby="home-gallery-title">
-        <div className="dohwa-home__content dohwa-home__heading">
-          <div>
-            <h2 id="home-gallery-title">작가 갤러리</h2>
-            <p>도화의 작가들이 만든 일러스트를 감상해 보세요.</p>
-          </div>
-          <Link to="/artist">작가 둘러보기 →</Link>
-        </div>
-
-      
-        {/* 한 줄에 작품 3개씩 배치하며, 마우스를 올렸을 때의 효과는 CSS에서 처리한다. */}
-        {[firstArtistRow, secondArtistRow].map((row, rowIndex) => (
-          <div className="dohwa-home__artist-row" ref={row} key={rowIndex}>
-            {artists.slice(rowIndex * 3, rowIndex * 3 + 3).map(([name, field], index) => (
-              <Link to="/artist" className="dohwa-home__artist-tile" key={name}>
-                <div className="dohwa-home__artist-image">
-                  <img
-                    src={artwork[`./home-artwork/gallery-${rowIndex * 3 + index + 1}.webp`]}
-                    alt=""
-                    loading="lazy"
-                  />
-                </div>
-                <div className="dohwa-home__artist-caption">
-                  <strong>{name}</strong>
-                  <small>{field}</small>
-                  <span aria-hidden="true">↗</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        ))}
-      </section>
-
-      {/* 창작자들의 이야기 카드 5개와 커뮤니티 이동 링크 */}
-      <section className="dohwa-home__content" aria-labelledby="home-stories-title">
-        <div className="dohwa-home__heading">
-          <div>
-            <h2 id="home-stories-title">창작자들의 이야기</h2>
-            <p>작은 질문도, 오늘 완성한 그림도 편하게 나눠요.</p>
-          </div>
-          <Link to="/community">커뮤니티 전체 보기 →</Link>
-        </div>
-        <div className="dohwa-home__stories">
-          {stories.map((story, index) => (
-            <Link to="/community" className="dohwa-home__story" key={story.title}>
-              <img
-                src={artwork[`./home-artwork/gallery-${index + 1}.webp`]}
-                alt=""
-                loading="lazy"
-              />
-              <div>
-                <span className="dohwa-home__tag">{story.category}</span>
-                <h3>{story.title}</h3>
-                <small>{story.creator}</small>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* 하단 비주얼노벨 소개와 스토리 페이지 이동 링크 */}
-      <section className="dohwa-home__content dohwa-home__novel" aria-labelledby="home-novel-title">
-        <div className="dohwa-home__heading">
-          <div>
-            <h2 id="home-novel-title">캐릭터와 이어가는 이야기</h2>
-            <p>내 캐릭터와 대사, 선택지로 만드는 작은 비주얼노벨.</p>
-          </div>
-          <Link to="/story">스토리 둘러보기 →</Link>
-        </div>
-        <div className="dohwa-home__novel-banner">
-          <h3>비 오는 날의 아틀리에</h3>
-          <p>당신의 선택으로 달라지는 세 가지 이야기를 만나보세요.</p>
-          <Link to="/story">이야기 시작하기 →</Link>
-        </div>
-      </section>
     </main>
   )
 }
