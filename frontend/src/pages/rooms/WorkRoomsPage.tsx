@@ -1,14 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
+import { supabase } from '../../lib/supabase'
 import { categories, roomCapacities, workRoomService } from './workRoomService'
 import type { Category, PublicRoom, RoomAccess, WorkRoomService } from './workRoomService'
+import lockIcon from './icons/lock-closed.svg'
 import './WorkRoomsPage.css'
 
 const roomListTabs = [
     { scope: 'public', label: '공개방' },
-    { scope: 'private', label: '내 비공개방' },
+    { scope: 'private', label: '비공개방' },
+    { scope: 'host', label: '호스트방' },
 ] as const
 
+const roomLayouts = [
+    { value: 'list', label: '목록형', path: 'M4 5h16M4 12h16M4 19h16' },
+    { value: 'tile', label: '타일형', path: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
+] as const
+
+type RoomLayout = (typeof roomLayouts)[number]['value']
 type RoomListScope = (typeof roomListTabs)[number]['scope']
 type Modal = 'join' | 'create'
 type Props = {
@@ -17,17 +26,17 @@ type Props = {
 }
 
 export default function WorkRoomsPage({ service = workRoomService, onEnterRoom }: Props) {
-    // 공개방과 내 비공개방 목록 상태
+    // 공개방·비공개방·호스트방 목록과 보기 방식
     const [roomList, setRoomList] = useState<RoomListScope>('public')
+    const [layout, setLayout] = useState<RoomLayout>('list')
     const [rooms, setRooms] = useState<PublicRoom[]>([])
-    const [category, setCategory] = useState<Category | 'all'>('all')
     const [loading, setLoading] = useState(true)
     const [listError, setListError] = useState('')
     const [reload, setReload] = useState(0)
-    const [privateRooms, setPrivateRooms] = useState<PublicRoom[]>([])
-    const [privateLoading, setPrivateLoading] = useState(true)
-    const [privateError, setPrivateError] = useState(false)
-    const [privateReload, setPrivateReload] = useState(0)
+    const [hostedRooms, setHostedRooms] = useState<PublicRoom[]>([])
+    const [hostedLoading, setHostedLoading] = useState(true)
+    const [hostedError, setHostedError] = useState(false)
+    const [hostedReload, setHostedReload] = useState(0)
 
     // 방 생성·입장 팝업 상태
     const [notice, setNotice] = useState('')
@@ -67,26 +76,50 @@ export default function WorkRoomsPage({ service = workRoomService, onEnterRoom }
         }
     }, [service, reload])
 
-    // ⭐ 내 비공개방 목록은 공개방과 별도로 불러오고 재시도합니다.
+    // ⭐ 내 방을 한 번 조회해 비공개방과 호스트방 탭에서 함께 사용합니다.
     useEffect(() => {
         let active = true
 
-        service.listMyPrivateRooms().then(
+        const request = service.listMyHostedRooms?.() ?? service.listMyPrivateRooms()
+        request.then(
             (result) => {
                 if (!active) return
-                setPrivateRooms(result)
-                setPrivateError(false)
-                setPrivateLoading(false)
+                setHostedRooms(result)
+                setHostedError(false)
+                setHostedLoading(false)
             },
             () => {
                 if (!active) return
-                setPrivateError(true)
-                setPrivateLoading(false)
+                setHostedError(true)
+                setHostedLoading(false)
             },
         )
 
-        return () => { active = false }
-    }, [service, privateReload])
+        // 계정이 바뀌면 화면에 남은 목록과 이전 조회 응답을 비웁니다.
+        let accountId: string | undefined
+        const subscription = service === workRoomService
+            ? supabase.auth.onAuthStateChange((event, session) => {
+                const nextAccountId = session?.user.id
+                if (event === 'INITIAL_SESSION') {
+                    accountId = nextAccountId
+                    return
+                }
+                if (event !== 'SIGNED_OUT' && nextAccountId === accountId) return
+
+                active = false
+                accountId = nextAccountId
+                setHostedRooms([])
+                setHostedError(false)
+                setHostedLoading(Boolean(nextAccountId))
+                if (nextAccountId) setHostedReload((value) => value + 1)
+            }).data.subscription
+            : undefined
+
+        return () => {
+            active = false
+            subscription?.unsubscribe()
+        }
+    }, [service, hostedReload])
 
     function refreshRooms() {
         setListError('')
@@ -94,10 +127,10 @@ export default function WorkRoomsPage({ service = workRoomService, onEnterRoom }
         setReload((value) => value + 1)
     }
 
-    function refreshPrivateRooms() {
-        setPrivateError(false)
-        setPrivateLoading(true)
-        setPrivateReload((value) => value + 1)
+    function refreshHostedRooms() {
+        setHostedError(false)
+        setHostedLoading(true)
+        setHostedReload((value) => value + 1)
     }
 
     // 공개 범위 탭의 키보드 이동
@@ -105,21 +138,27 @@ export default function WorkRoomsPage({ service = workRoomService, onEnterRoom }
         event: KeyboardEvent<HTMLButtonElement>,
         scope: RoomListScope,
     ) {
-        let nextScope: RoomListScope
+        let nextIndex: number
+        const currentIndex = roomListTabs.findIndex((tab) => tab.scope === scope)
+        const tabCount = roomListTabs.length
         switch (event.key) {
             case 'ArrowLeft':
+                nextIndex = (currentIndex - 1 + tabCount) % tabCount
+                break
             case 'ArrowRight':
-                nextScope = scope === 'public' ? 'private' : 'public'
+                nextIndex = (currentIndex + 1) % tabCount
                 break
             case 'Home':
-                nextScope = 'public'
+                nextIndex = 0
                 break
             case 'End':
-                nextScope = 'private'
+                nextIndex = tabCount - 1
                 break
             default:
                 return
         }
+
+        const nextScope = roomListTabs[nextIndex].scope
 
         event.preventDefault()
         setRoomList(nextScope)
@@ -138,7 +177,7 @@ export default function WorkRoomsPage({ service = workRoomService, onEnterRoom }
         dialog.current?.showModal()
     }
 
-    async function joinPublicRoom(id: string) {
+    async function joinListedRoom(id: string) {
         if (busy) return
         setBusy(true)
         setNotice('')
@@ -194,45 +233,21 @@ export default function WorkRoomsPage({ service = workRoomService, onEnterRoom }
         }
     }
 
-    // 공개방 분류와 대표 작업방
-    const visibleRooms = rooms.filter(
-        (room) => category === 'all' || room.category === category,
-    )
-    const featured = category === 'all'
-        ? visibleRooms.filter((room) => room.featured)
-        : []
-    const listed = category === 'all'
-        ? visibleRooms.filter((room) => !room.featured)
-        : visibleRooms
-    const showPublicList = !loading && !listError
-        && (listed.length > 0 || visibleRooms.length === 0)
-    const showPrivateEmpty = !privateLoading && !privateError && privateRooms.length === 0
+    // 대표·일반 작업방과 방장 본인의 목록
+    const featured = rooms.filter((room) => room.featured)
+    const listed = rooms.filter((room) => !room.featured)
+    const privateRooms = hostedRooms.filter((room) => room.isPrivate !== false)
+    const ownRooms = roomList === 'private' ? privateRooms : hostedRooms
+
 
     return (
-        <main className="work-rooms">
-            {/* 작업방 제목과 입장·생성 버튼 */}
-            <header className="work-rooms-heading">
-                <h1>오늘은 어디서 그릴까요?</h1>
-                <div className="work-rooms-actions">
-                    <button disabled={busy} onClick={() => openDialog('join')}>
-                        비공개 방 입장
-                    </button>
-                    <button
-                        className="work-rooms-primary"
-                        disabled={busy}
-                        onClick={() => openDialog('create')}
-                    >
-                        + 방 만들기
-                    </button>
-                </div>
-            </header>
-
-            {/* ⭐ 공개방과 내 비공개방을 각각의 탭에서 표시합니다. */}
-            <div className="work-rooms-browser">
+        <main className="work-rooms" aria-label="작업방">
+            {/* ⭐ 상단 조작부 · 작업방 탭, 보기 방식, 입장·생성 */}
+            <header className="work-rooms-toolbar">
                 <div
                     className="work-rooms-tabs"
                     role="tablist"
-                    aria-label="작업방 공개 범위"
+                    aria-label="작업방 종류"
                 >
                     {roomListTabs.map(({ scope, label }) => (
                         <button
@@ -251,126 +266,134 @@ export default function WorkRoomsPage({ service = workRoomService, onEnterRoom }
                     ))}
                 </div>
 
+                <div className="work-rooms-actions">
+                    <div
+                        className="work-rooms-layout-controls"
+                        role="group"
+                        aria-label="작업방 보기 방식"
+                    >
+                        {roomLayouts.map(({ value, label, path }) => (
+                            <button
+                                key={value}
+                                type="button"
+                                aria-label={label}
+                                aria-pressed={layout === value}
+                                title={label}
+                                onClick={() => setLayout(value)}
+                            >
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                    width="18"
+                                    height="18"
+                                >
+                                    <path d={path} />
+                                </svg>
+                            </button>
+                        ))}
+                    </div>
+                    <button disabled={busy} onClick={() => openDialog('join')}>
+                        비공개 방 입장
+                    </button>
+                    <button
+                        className="work-rooms-primary"
+                        disabled={busy}
+                        onClick={() => openDialog('create')}
+                    >
+                        + 방 만들기
+                    </button>
+                </div>
+            </header>
+
+            <div className="work-rooms-browser" data-layout={layout}>
                 {notice && (
                     <p className="work-rooms-notice" role="status">{notice}</p>
                 )}
 
-                {/* 공개방 탭 · 분류 필터, 대표 카드, 일반 카드 */}
-                <div
-                    id="work-rooms-panel-public"
-                    className="work-rooms-panel"
-                    role="tabpanel"
-                    aria-labelledby="work-rooms-tab-public"
-                    hidden={roomList !== 'public'}
-                    tabIndex={0}
-                >
-                    {roomList === 'public' && (
-                        <>
-                            <nav className="work-rooms-filters" aria-label="작업방 분류">
-                                <button
-                                    aria-pressed={category === 'all'}
-                                    onClick={() => setCategory('all')}
-                                >
-                                    전체
-                                </button>
-                                {Object.entries(categories).map(([value, label]) => (
-                                    <button
-                                        key={value}
-                                        aria-pressed={category === value}
-                                        onClick={() => setCategory(value as Category)}
-                                    >
-                                        {label}
-                                    </button>
-                                ))}
-                            </nav>
+                {roomListTabs.map(({ scope, label }) => (
+                    <div
+                        key={scope}
+                        id={`work-rooms-panel-${scope}`}
+                        className="work-rooms-panel"
+                        role="tabpanel"
+                        aria-labelledby={`work-rooms-tab-${scope}`}
+                        hidden={roomList !== scope}
+                        tabIndex={0}
+                    >
+                        {roomList === scope && (scope === 'public' ? (
+                            <>
+                                {/* 공개방 탭 · 대표 카드, 일반 카드, 조회 상태 */}
+                                {loading && (
+                                    <p role="status">작업방을 불러오는 중이에요.</p>
+                                )}
+                                {listError && (
+                                    <p role="alert">
+                                        {listError}{' '}
+                                        <button onClick={refreshRooms}>다시 시도</button>
+                                    </p>
+                                )}
 
-                            {loading && <p role="status">작업방을 불러오는 중이에요.</p>}
-                            {listError && (
-                                <p role="alert">
-                                    {listError}{' '}
-                                    <button onClick={refreshRooms}>다시 시도</button>
-                                </p>
-                            )}
-
-                            {featured.length > 0 && (
-                                <section className="work-rooms-list">
-                                    <h2>대표 작업방</h2>
-                                    <div className="work-rooms-grid work-rooms-featured">
-                                        {featured.map((room) => (
-                                            <RoomCard
-                                                key={room.id}
-                                                room={room}
-                                                featured
-                                                busy={busy}
-                                                onJoin={joinPublicRoom}
-                                            />
-                                        ))}
-                                    </div>
-                                </section>
-                            )}
-
-                            {showPublicList && (
-                                <section className="work-rooms-list">
-                                    <h2>열려 있는 작업방</h2>
-                                    {listed.length === 0 ? (
-                                        <p>이 분류에 열린 작업방이 없어요.</p>
-                                    ) : (
-                                        <div className="work-rooms-grid">
-                                            {listed.map((room) => (
-                                                <RoomCard
-                                                    key={room.id}
-                                                    room={room}
-                                                    busy={busy}
-                                                    onJoin={joinPublicRoom}
-                                                />
-                                            ))}
-                                        </div>
-                                    )}
-                                </section>
-                            )}
-                        </>
-                    )}
-                </div>
-
-                {/* 내 비공개방 탭 · 로그인한 방장 본인의 방 목록 */}
-                <div
-                    id="work-rooms-panel-private"
-                    className="work-rooms-panel"
-                    role="tabpanel"
-                    aria-labelledby="work-rooms-tab-private"
-                    hidden={roomList !== 'private'}
-                    tabIndex={0}
-                >
-                    {roomList === 'private' && (
-                        <section className="work-rooms-list">
-                            <h2>내 비공개 작업방</h2>
-                            {privateLoading && (
-                                <p role="status">작업방을 불러오는 중이에요.</p>
-                            )}
-                            {privateError && (
-                                <p role="alert">
-                                    내 비공개 작업방을 불러오지 못했어요.{' '}
-                                    <button onClick={refreshPrivateRooms}>다시 시도</button>
-                                </p>
-                            )}
-                            {showPrivateEmpty && (
-                                <p>내 비공개 작업방이 없어요.</p>
-                            )}
-                            {privateRooms.length > 0 && (
-                                <div className="work-rooms-grid">
-                                    {privateRooms.map((room) => (
-                                        <RoomCard
-                                            key={room.id}
-                                            room={room}
+                                {featured.length > 0 && (
+                                    <section className="work-rooms-list work-rooms-featured-section">
+                                        <h2>HOT</h2>
+                                        <RoomGrid
+                                            rooms={featured}
                                             busy={busy}
-                                            onJoin={joinPublicRoom}
+                                            onJoin={joinListedRoom}
+                                            featured
                                         />
-                                    ))}
-                                </div>
-                            )}
-                        </section>
-                    )}
-                </div>
+                                    </section>
+                                )}
+
+                                {!loading && !listError && listed.length > 0 && (
+                                    <section className="work-rooms-list" aria-label="열려 있는 작업방">
+                                        <RoomGrid
+                                            rooms={listed}
+                                            busy={busy}
+                                            onJoin={joinListedRoom}
+                                        />
+                                    </section>
+                                )}
+                                {!loading && !listError && rooms.length === 0 && (
+                                    <p>열려 있는 작업방이 없어요.</p>
+                                )}
+                            </>
+                        ) : (
+                            <section className="work-rooms-list">
+                                {/* 비공개방·호스트방 탭 · 로그인한 방장 본인의 방 */}
+                                {hostedLoading && (
+                                    <p role="status">작업방을 불러오는 중이에요.</p>
+                                )}
+                                {hostedError && (
+                                    <p role="alert">
+                                        {label} 목록을 불러오지 못했어요.{' '}
+                                        <button onClick={refreshHostedRooms}>다시 시도</button>
+                                    </p>
+                                )}
+                                {!hostedLoading && !hostedError && ownRooms.length === 0 && (
+                                    <p>
+                                        {scope === 'private'
+                                            ? '내 비공개 작업방이 없어요.'
+                                            : '내가 방장인 작업방이 없어요.'}
+                                    </p>
+                                )}
+                                {ownRooms.length > 0 && (
+                                    <RoomGrid
+                                        rooms={ownRooms}
+                                        busy={busy}
+                                        onJoin={joinListedRoom}
+                                        owned
+                                    />
+                                )}
+                            </section>
+                        ))}
+                    </div>
+                ))}
             </div>
 
             {/* 비공개 입장 / 방 만들기 / 초대 정보 */}
@@ -499,15 +522,43 @@ export default function WorkRoomsPage({ service = workRoomService, onEnterRoom }
     )
 }
 
+// 작업방 카드 목록 · 기존 응답의 비공개방은 자물쇠를 함께 표시
+type RoomGridProps = {
+    rooms: PublicRoom[]
+    busy: boolean
+    onJoin: (id: string) => void
+    featured?: boolean
+    owned?: boolean
+}
+
+function RoomGrid({ rooms, busy, onJoin, featured, owned }: RoomGridProps) {
+    const className = featured ? 'work-rooms-grid work-rooms-featured' : 'work-rooms-grid'
+    return (
+        <div className={className}>
+            {rooms.map((room) => (
+                <RoomCard
+                    key={room.id}
+                    room={room}
+                    busy={busy}
+                    onJoin={onJoin}
+                    featured={featured}
+                    isPrivate={owned && room.isPrivate !== false}
+                />
+            ))}
+        </div>
+    )
+}
+
 // 작업방 카드와 입장 버튼
-function RoomCard({ room, featured, busy, onJoin }: {
+function RoomCard({ room, featured, isPrivate, busy, onJoin }: {
     room: PublicRoom
     featured?: boolean
+    isPrivate?: boolean
     busy: boolean
     onJoin: (id: string) => void
 }) {
     const full = room.memberCount >= room.capacity
-    const categoryLabel = categories[room.category]
+    const categoryLabel = categories[room.category].replaceAll(' ', '')
     const cardClass = featured
         ? 'work-rooms-card work-rooms-card-featured'
         : 'work-rooms-card'
@@ -516,15 +567,27 @@ function RoomCard({ room, featured, busy, onJoin }: {
         <article className={cardClass}>
             <div className="work-rooms-cover">
                 {room.coverUrl && <img src={room.coverUrl} alt="" />}
-                {featured && <span className="work-rooms-tag">{categoryLabel}</span>}
                 {featured && room.note && (
                     <span className="work-rooms-pin">{room.note}</span>
                 )}
             </div>
             <div className="work-rooms-card-body">
                 <div className="work-rooms-card-info">
-                    {!featured && <span className="work-rooms-tag">{categoryLabel}</span>}
-                    <h3>{room.name}</h3>
+                    <h3>
+                        <span>{room.name}</span>
+                        {isPrivate && (
+                            <a
+                                className="work-rooms-lock"
+                                href="https://github.com/tailwindlabs/heroicons/blob/v2.2.0/optimized/24/outline/lock-closed.svg"
+                                title="비공개방 · 자물쇠 아이콘 출처 Heroicons (MIT)"
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <img src={lockIcon} width={16} height={16} alt="비공개방 · 아이콘 출처" />
+                            </a>
+                        )}
+                    </h3>
+                    <span className="work-rooms-tag">#{categoryLabel}</span>
                     {room.description && <p>{room.description}</p>}
                 </div>
                 <div className="work-rooms-card-meta">

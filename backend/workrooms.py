@@ -236,21 +236,29 @@ def room_listing(row):
     }
 
 
+# ⭐ 호스트방 탭은 로그인한 방장이 만든 공개방도 함께 조회합니다.
 @router.post("/mine")
-def list_my_private_rooms(user: User):
+def list_my_rooms(user: User, include_public: bool = False):
     with transaction() as db:
+        rows = db.execute("""
+            SELECT r.id, r.name, r.category, COUNT(m.peer) AS memberCount,
+                   c.image AS coverUrl, l.capacity, r.number IS NOT NULL AS isPrivate
+            FROM rooms r
+            LEFT JOIN members m ON m.room = r.id
+            LEFT JOIN room_covers c ON c.room = r.id
+            LEFT JOIN room_limits l ON l.room = r.id
+            WHERE r.closed = 0 AND r.owner = ?
+              AND (? OR r.number IS NOT NULL)
+            GROUP BY r.id ORDER BY r.created DESC, r.id
+        """, (user.id, include_public)).fetchall()
+
+    if include_public:
         return [
-            room_listing(row)
-            for row in db.execute("""
-                SELECT r.id, r.name, r.category, COUNT(m.peer) AS memberCount, c.image AS coverUrl, l.capacity
-                FROM rooms r
-                LEFT JOIN members m ON m.room = r.id
-                LEFT JOIN room_covers c ON c.room = r.id
-                LEFT JOIN room_limits l ON l.room = r.id
-                WHERE r.closed = 0 AND r.number IS NOT NULL AND r.owner = ?
-                GROUP BY r.id ORDER BY r.created DESC, r.id
-            """, (user.id,))
+            room_listing(row) | {"isPrivate": bool(row["isPrivate"])}
+            for row in rows
         ]
+
+    return [room_listing(row) for row in rows]
 
 
 def validate_cover(cover):

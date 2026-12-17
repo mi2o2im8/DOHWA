@@ -1,4 +1,4 @@
-/* ⭐ 메인 홈과 같은 색과 격자를 작업방 목록에 적용합니다. */
+/* 페이지 공통 · 메인 홈 팔레트와 격자 배경 */
 .work-rooms {
     --room-ink: #292649;
     --room-muted: #504b6a;
@@ -17,7 +17,8 @@
     --room-field-border: #9a90b8;
     --room-media: #f8f6fc;
     min-height: 65vh;
-    padding: clamp(16px, 2vw, 28px) max(0px, calc((100% - min(1320px, 90vw)) / 2)) 64px;
+    padding-block: clamp(16px, 2vw, 28px) 64px;
+    padding-inline: max(0px, calc((100% - min(1320px, 90vw)) / 2));
     color: var(--room-ink);
     font-family: Galmuri11, 'Malgun Gothic', sans-serif;
     font-size: 15px;
@@ -25,9 +26,10 @@
     text-align: left;
 }
 
-.work-rooms:has(> .work-rooms-heading) {
+.work-rooms:has(> .work-rooms-toolbar) {
     flex: 1;
-    background: linear-gradient(to bottom, #dd92bd36 1px, transparent 1px) 0 0 / 32px 32px,
+    background:
+        linear-gradient(to bottom, #dd92bd36 1px, transparent 1px) 0 0 / 32px 32px,
         linear-gradient(to right, #86ade448 1px, transparent 1px) 0 0 / 32px 32px,
         #fff;
 }
@@ -89,123 +91,163 @@
     color: var(--room-title-ink);
 }
 
-.work-rooms :is(.work-rooms-filters, .work-rooms-form) button[aria-pressed="true"] {
+.work-rooms :is(.work-rooms-layout-controls, .work-rooms-form)
+    button[aria-pressed="true"] {
     background: var(--room-focus);
     box-shadow: inset 0 1px #292649;
     color: #fff;
 }
 
-/* 목록 창과 제목줄 */
-.work-rooms :is(.work-rooms-heading, .work-rooms-list, .work-rooms-dialog) {
-    padding: var(--room-pad);
-    border: var(--room-border);
-    border-radius: 10px;
-    background: var(--room-panel);
-    box-shadow: var(--room-shadow);
-}
-
-.work-rooms :is(.work-rooms-heading, .work-rooms-list) {
-    overflow: hidden;
-}
-
-.work-rooms :is(.work-rooms-heading > h1, .work-rooms-list > h2, .work-rooms-dialog > h2) {
+/* 상단 영역 · 작업방 탭, 보기 방식, 입장·생성 */
+.work-rooms .work-rooms-toolbar {
     display: flex;
     align-items: center;
-    min-height: 40px;
-    margin: calc(-1 * var(--room-pad)) calc(-1 * var(--room-pad)) 0;
-    padding: 7px 12px;
-    border-bottom: var(--room-border);
-    background: var(--room-title-bar);
-    box-shadow: inset 0 2px #f4ecff;
-    color: var(--room-title-ink);
-    font-size: 17px;
-    font-weight: 700;
-    line-height: 1.4;
-    text-shadow: 1px 1px #fff8;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 24px;
 }
 
 .work-rooms-actions,
-.work-rooms-filters,
-.work-rooms-card-meta {
+.work-rooms-tabs,
+.work-rooms-layout-controls {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 9px;
+    gap: 8px;
 }
 
-.work-rooms-heading .work-rooms-actions {
-    justify-content: flex-end;
-    margin-top: 12px;
+/* ⭐ 탭 선택과 목록형·타일형 전환 */
+.work-rooms-tabs button {
+    min-width: 86px;
+    box-shadow: none;
 }
 
-.work-rooms-filters {
-    margin-block: var(--room-gap);
+.work-rooms-tabs button[aria-selected="true"] {
+    background: var(--room-title-bar);
+    color: var(--room-accent);
+    text-decoration: underline;
+    text-underline-offset: 4px;
 }
 
-.work-rooms > p,
-.work-rooms-list > p {
+.work-rooms-tabs button:active:not(:disabled),
+.work-rooms-layout-controls button:active:not(:disabled) {
+    translate: none;
+}
+
+.work-rooms-layout-controls {
+    flex-wrap: nowrap;
+    gap: 4px;
+}
+
+.work-rooms-layout-controls button {
+    display: grid;
+    width: 44px;
+    place-items: center;
+    padding: 0;
+    box-shadow: none;
+}
+
+.work-rooms-layout-controls svg {
+    width: 18px;
+    height: 18px;
+}
+
+.work-rooms-browser {
+    margin-top: var(--room-gap);
+}
+
+.work-rooms-panel:not([hidden]) {
+    display: grid;
+    gap: var(--room-gap);
+}
+
+.work-rooms-panel:focus-visible {
+    outline-offset: 4px;
+}
+
+/* 목록 섹션 제목, 로딩, 빈 목록, 오류 */
+.work-rooms-list {
+    min-width: 0;
+}
+
+.work-rooms .work-rooms-list > h2 {
+    margin: calc(-1 * var(--room-pad)) calc(-1 * var(--room-pad)) var(--room-pad);
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--room-field-border);
+    border-radius: 8px 8px 0 0;
+    background: var(--room-title-bar);
+    color: var(--room-title-ink);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.work-rooms :is(.work-rooms-panel, .work-rooms-list) > p {
     color: var(--room-muted);
     font-size: 14px;
 }
 
 .work-rooms .work-rooms-notice {
-    margin-bottom: 12px;
-    padding: 12px;
+    margin-bottom: var(--room-pad);
+    padding: 10px 12px;
     border: 1px solid var(--room-field-border);
     border-radius: 6px;
     background: var(--room-tint);
     color: var(--room-accent);
 }
 
-/* 대표 작업방과 가로형 목록 카드 */
-.work-rooms-featured {
+/* ⭐ 일반·비공개·호스트 목록의 열과 카드 사이 간격 */
+.work-rooms .work-rooms-panel .work-rooms-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: var(--room-gap);
-    margin-block: var(--room-gap);
+    grid-template-columns: repeat(var(--room-list-columns, 2), minmax(0, 1fr));
+    gap: 14px 16px;
+}
+
+.work-rooms .work-rooms-browser[data-layout="tile"] .work-rooms-grid:not(.work-rooms-featured) {
+    grid-template-columns: repeat(var(--room-tile-columns, 3), minmax(0, 1fr));
+}
+
+.work-rooms-browser[data-layout="tile"] .work-rooms-card:not(.work-rooms-card-featured) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+}
+
+.work-rooms-browser[data-layout="tile"]
+    .work-rooms-card:not(.work-rooms-card-featured) .work-rooms-cover {
+    aspect-ratio: 2.35;
+    border-right: 0;
+    border-bottom: 1px solid var(--room-field-border);
+    border-radius: 5px 5px 0 0;
+}
+
+/* ⭐ 목록형 카드 크기 · 두 열을 유지하고 썸네일과 본문 여백을 넓힙니다. */
+.work-rooms-browser[data-layout="list"] .work-rooms-card:not(.work-rooms-card-featured) {
+    grid-template-columns: clamp(72px, 21%, 132px) minmax(0, 1fr);
+    min-height: clamp(104px, 10vw, 132px);
+}
+
+.work-rooms-browser[data-layout="list"]
+    .work-rooms-card:not(.work-rooms-card-featured) .work-rooms-card-body {
+    padding: 12px clamp(10px, 1.25vw, 18px);
 }
 
 .work-rooms-card {
-    display: flex;
+    display: grid;
+    grid-template-columns: clamp(54px, 23%, 96px) minmax(0, 1fr);
     min-width: 0;
-    overflow: hidden;
     border: var(--room-border);
     border-radius: 7px;
     background: #fff;
 }
 
-.work-rooms-card-featured {
-    flex-direction: column;
-    box-shadow: var(--room-shadow);
-}
-
-.work-rooms-card-featured:first-child:not(:only-child) {
-    grid-row: span 2;
-}
-
-.work-rooms-card-featured:only-child {
-    grid-column: 1 / -1;
-}
-
 .work-rooms-cover {
     position: relative;
-    flex: 0 0 110px;
+    min-width: 0;
+    min-height: 64px;
     overflow: hidden;
-    border-right: var(--room-border);
+    border-right: 1px solid var(--room-field-border);
+    border-radius: 5px 0 0 5px;
     background: var(--room-media);
-}
-
-/* ⭐ 대표 카드는 이미지 프레임을 카드의 안쪽 너비에 맞춥니다. */
-.work-rooms-card-featured .work-rooms-cover {
-    flex: 1 0 108px;
-    align-self: stretch;
-    width: 100%;
-    border-right: 0;
-    border-bottom: var(--room-border);
-}
-
-.work-rooms-card-featured:first-child .work-rooms-cover {
-    min-height: 230px;
 }
 
 .work-rooms-cover img {
@@ -221,28 +263,60 @@
 
 .work-rooms-card-body {
     display: flex;
-    flex: 1;
+    flex-direction: column;
     justify-content: space-between;
-    align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
-    padding: 12px 16px;
+    padding: 9px 10px;
 }
 
-.work-rooms-card-featured .work-rooms-card-body {
+.work-rooms-card-info {
     display: grid;
-    flex: none;
+    gap: 4px;
 }
 
-.work-rooms-card-body p {
-    margin-top: 4px;
+.work-rooms-card-info h3 {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    line-height: 1.35;
+}
+
+.work-rooms-card-info h3 > span:first-child {
+    min-width: 0;
+}
+
+/* 비공개방 자물쇠와 아이콘 출처 */
+.work-rooms-lock {
+    display: inline-flex;
+    flex: 0 0 16px;
+    align-self: center;
+}
+
+.work-rooms-lock img {
+    display: block;
+    width: 16px;
+    height: 16px;
+}
+
+.work-rooms-card-info p {
     color: var(--room-muted);
     font-size: 14px;
     overflow-wrap: anywhere;
 }
 
+/* 카드 정보 · 작업 분류, 참여 인원, 입장, 크로키 카운트다운 */
+.work-rooms-card-meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 8px;
+}
+
 .work-rooms-card-meta button {
-    margin-left: auto;
+    min-height: 40px;
+    padding-inline: 8px;
+    box-shadow: none;
 }
 
 .work-rooms-count {
@@ -253,51 +327,103 @@
 .work-rooms-tag,
 .work-rooms-countdown {
     width: fit-content;
-    padding: 2px 7px;
-    border-radius: 4px;
-    background: var(--room-tint);
+    max-width: 100%;
     color: var(--room-accent);
     font-size: 13px;
 }
 
-.work-rooms-cover .work-rooms-tag {
-    position: absolute;
-    top: 10px;
-    left: 10px;
-}
-
 .work-rooms-countdown {
+    grid-column: 1 / -1;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--room-tint);
     font-variant-numeric: tabular-nums;
 }
 
+/* 대표 작업방 · 큰 카드 한 개와 오른쪽의 작은 카드 두 개 */
+.work-rooms :is(.work-rooms-featured-section, .work-rooms-dialog) {
+    border: var(--room-border);
+    border-radius: 10px;
+    background: var(--room-panel);
+    box-shadow: var(--room-shadow);
+}
+
+.work-rooms-featured-section {
+    padding: var(--room-pad);
+}
+
+.work-rooms-featured:has(> :nth-child(3)) > :first-child {
+    grid-row: span 2;
+    grid-template-rows: 1fr auto;
+}
+
+.work-rooms-card-featured {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    box-shadow: 2px 3px #49396745;
+}
+
+/* ⭐ 대표 카드는 이미지 프레임을 카드의 안쪽 너비에 맞춥니다. */
+.work-rooms-card-featured .work-rooms-cover {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: clamp(64px, 6vw, 86px);
+    padding: 8px;
+    border-right: 0;
+    border-bottom: var(--room-border);
+    border-radius: 5px 5px 0 0;
+}
+
+/* HOT 카드 높이 · 데스크톱에서 방 정보와 입장 버튼을 한 줄로 정렬 */
+@media (min-width: 1041px) {
+    .work-rooms-card-featured .work-rooms-card-body {
+        flex-direction: row;
+        align-items: center;
+        padding-block: 8px;
+    }
+}
+
+.work-rooms-cover .work-rooms-pin {
+    position: relative;
+}
+
 .work-rooms-pin {
-    position: absolute;
-    top: 13px;
-    right: 14px;
-    max-width: 46%;
-    padding: 8px 11px;
-    border-radius: 2px;
+    max-width: 60%;
+    padding: 2px 7px;
+    border-radius: 4px;
     background: #fff0b5;
-    box-shadow: 0 4px 9px #49396745;
     color: var(--room-ink);
     font-size: 13px;
     overflow-wrap: anywhere;
-    transform: rotate(4deg);
-}
-
-.work-rooms-list {
-    display: grid;
-    gap: 12px;
-    margin-top: var(--room-gap);
 }
 
 /* 방 만들기와 비공개 입장 팝업 */
 .work-rooms .work-rooms-dialog {
     width: min(calc(100% - 32px), 500px);
     max-height: calc(100dvh - 32px);
+    padding: var(--room-pad);
     background: #fff;
     color: var(--room-ink);
     text-align: left;
+}
+
+.work-rooms-dialog > h2 {
+    color: var(--room-title-ink);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-shadow: 1px 1px #fff8;
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    margin: calc(-1 * var(--room-pad)) calc(-1 * var(--room-pad)) 0;
+    padding: 7px 12px;
+    border-bottom: var(--room-border);
+    background: var(--room-title-bar);
+    box-shadow: inset 0 2px #f4ecff;
 }
 
 .work-rooms-dialog::backdrop {
@@ -382,22 +508,30 @@
     margin-top: 5px;
 }
 
-@media (max-width: 760px) {
-    .work-rooms-featured {
-        grid-template-columns: minmax(0, 1fr);
+/* 반응형 · 목록형과 타일형의 열 수, 상단 버튼 줄바꿈 */
+@media (min-width: 1041px) {
+    .work-rooms-browser[data-layout="list"]
+        .work-rooms-card:not(.work-rooms-card-featured) .work-rooms-card-body {
+        flex-direction: row;
+        align-items: center;
+    }
+}
+
+@media (max-width: 1040px) {
+    .work-rooms {
+        --room-tile-columns: 2;
+    }
+}
+
+@media (max-width: 680px) {
+    .work-rooms {
+        --room-list-columns: 1;
+        --room-tile-columns: 1;
     }
 
-    .work-rooms-card-featured:first-child:not(:only-child) {
+    .work-rooms-featured:has(> :nth-child(3)) > :first-child {
         grid-row: auto;
-    }
-
-    .work-rooms-card-featured:first-child .work-rooms-cover {
-        min-height: 175px;
-    }
-
-    .work-rooms-list .work-rooms-card-body {
-        align-items: flex-start;
-        flex-direction: column;
+        grid-template-rows: auto 1fr;
     }
 }
 
@@ -406,11 +540,16 @@
         --room-pad: 12px;
     }
 
-    .work-rooms-list .work-rooms-cover {
-        flex-basis: 65px;
+    .work-rooms-toolbar :is(.work-rooms-tabs, .work-rooms-actions) button {
+        padding-inline: 6px;
+        font-size: 13px;
     }
 
-    .work-rooms-card-body {
-        padding: 10px;
+    .work-rooms-tabs button {
+        min-width: 0;
+    }
+
+    .work-rooms-layout-controls button {
+        width: 40px;
     }
 }

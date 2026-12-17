@@ -18,6 +18,7 @@ export type PublicRoom = {
     note?: string
     nextRoundAt?: string
     featured?: boolean
+    isPrivate?: boolean
 }
 
 export const roomCapacities = [1, 2, 3, 4, 5, 6]
@@ -38,6 +39,7 @@ export type RoomAccess = {
 export interface WorkRoomService {
     listPublicRooms(): Promise<PublicRoom[]>
     listMyPrivateRooms(): Promise<PublicRoom[]>
+    listMyHostedRooms?(): Promise<PublicRoom[]>
     createRoom(input: CreateRoom): Promise<RoomAccess>
     joinPublicRoom(id: string): Promise<RoomAccess>
     joinPrivateRoom(input: { roomNumber: string; password: string }): Promise<RoomAccess>
@@ -151,6 +153,10 @@ export const workRoomService: WorkRoomService = {
     async listMyPrivateRooms() {
         const { data } = await supabase.auth.getSession()
         return data.session ? roomRequest<PublicRoom[]>('/mine', {}) : []
+    },
+    async listMyHostedRooms() {
+        const { data } = await supabase.auth.getSession()
+        return data.session ? roomRequest<PublicRoom[]>('/mine?include_public=true', {}) : []
     },
     createRoom: (input) => roomRequest<RoomAccess>('', { ...input, peer: crypto.randomUUID() }),
     joinPublicRoom: (id) => join(id),
