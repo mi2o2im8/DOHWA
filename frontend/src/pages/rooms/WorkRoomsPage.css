@@ -1,83 +1,198 @@
+/* ⭐ 메인 홈과 같은 색과 격자를 작업방 목록에 적용합니다. */
 .work-rooms {
-    --room-ink: #2c1945;
-    --room-muted: #665879;
-    --room-purple: #7134cd;
-    --room-border: #e2d7ef;
-    --room-tint: #f5effc;
-    width: min(100%, 1320px);
+    --room-ink: #292649;
+    --room-muted: #504b6a;
+    --room-border: 2px solid var(--room-ink);
+    --room-gap: clamp(14px, 1.5vw, 24px);
+    --room-pad: 16px;
+    --room-panel: #fffc;
+    --room-shadow: 4px 5px #49396745, inset 0 0 0 2px #fff;
+    --room-title-bar: linear-gradient(#cccfff, #ecf3ff);
+    --room-title-ink: #251c43;
+    --room-button: linear-gradient(#fff, #ece8ff);
+    --room-button-shadow: 2px 3px #d182aa, inset 0 1px #fff;
+    --room-tint: #f1e7ff;
+    --room-accent: #50337b;
+    --room-focus: #4925a2;
+    --room-field-border: #9a90b8;
+    --room-media: #f8f6fc;
     min-height: 65vh;
-    margin-inline: auto;
-    padding: clamp(22px, 4vw, 48px);
+    padding: clamp(16px, 2vw, 28px) max(0px, calc((100% - min(1320px, 90vw)) / 2)) 64px;
     color: var(--room-ink);
-    background: linear-gradient(180deg, #faf7ff 0, #fff 280px);
+    font-family: Galmuri11, 'Malgun Gothic', sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
     text-align: left;
 }
 
-.work-rooms, .work-rooms * { box-sizing: border-box; }
-.work-rooms h1, .work-rooms h2, .work-rooms h3, .work-rooms p { margin: 0; }
-.work-rooms h1 { font-size: clamp(24px, 4vw, 42px); line-height: 1.2; }
-.work-rooms h2 { font-size: 21px; }
-.work-rooms h3 { font-size: 18px; overflow-wrap: anywhere; }
-
-.work-rooms button {
-    border: 1px solid #bfa5e9;
-    border-radius: 999px;
-    padding: 8px 15px;
-    min-height: 38px;
-    background: #fff;
-    color: #632aa7;
-    font: inherit;
-    font-weight: 650;
-    cursor: pointer;
+.work-rooms:has(> .work-rooms-heading) {
+    flex: 1;
+    background: linear-gradient(to bottom, #dd92bd36 1px, transparent 1px) 0 0 / 32px 32px,
+        linear-gradient(to right, #86ade448 1px, transparent 1px) 0 0 / 32px 32px,
+        #fff;
 }
 
-.work-rooms button:hover:not(:disabled) { box-shadow: 0 0 0 2px #dbc6fb; }
-.work-rooms button:disabled { opacity: .55; cursor: default; }
-.work-rooms :focus-visible { outline: 2px solid var(--room-purple); outline-offset: 3px; }
+.work-rooms,
+.work-rooms * {
+    box-sizing: border-box;
+}
 
-.work-rooms button.work-rooms-primary,
-.work-rooms-filters button[aria-pressed="true"] {
-    background: var(--room-purple);
-    border-color: var(--room-purple);
+.work-rooms :is(h1, h2, h3, p) {
+    margin: 0;
+    color: inherit;
+    font-family: inherit;
+    letter-spacing: normal;
+}
+
+.work-rooms h3 {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+/* 목록 버튼과 선택 상태 */
+.work-rooms button {
+    min-height: 44px;
+    padding: 5px 10px;
+    border: var(--room-border);
+    border-radius: 6px;
+    background: var(--room-button);
+    box-shadow: var(--room-button-shadow);
+    color: var(--room-ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.work-rooms button:hover:not(:disabled) {
+    filter: brightness(.96);
+}
+
+.work-rooms button:active:not(:disabled) {
+    translate: 1px 1px;
+}
+
+.work-rooms button:disabled {
+    opacity: .65;
+    cursor: default;
+}
+
+.work-rooms :focus-visible {
+    outline: 3px solid var(--room-focus);
+    outline-offset: 2px;
+}
+
+.work-rooms button.work-rooms-primary {
+    background: var(--room-title-bar);
+    color: var(--room-title-ink);
+}
+
+.work-rooms :is(.work-rooms-filters, .work-rooms-form) button[aria-pressed="true"] {
+    background: var(--room-focus);
+    box-shadow: inset 0 1px #292649;
     color: #fff;
 }
 
-.work-rooms-heading, .work-rooms-actions, .work-rooms-filters, .work-rooms-card-meta {
+/* 목록 창과 제목줄 */
+.work-rooms :is(.work-rooms-heading, .work-rooms-list, .work-rooms-dialog) {
+    padding: var(--room-pad);
+    border: var(--room-border);
+    border-radius: 10px;
+    background: var(--room-panel);
+    box-shadow: var(--room-shadow);
+}
+
+.work-rooms :is(.work-rooms-heading, .work-rooms-list) {
+    overflow: hidden;
+}
+
+.work-rooms :is(.work-rooms-heading > h1, .work-rooms-list > h2, .work-rooms-dialog > h2) {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    margin: calc(-1 * var(--room-pad)) calc(-1 * var(--room-pad)) 0;
+    padding: 7px 12px;
+    border-bottom: var(--room-border);
+    background: var(--room-title-bar);
+    box-shadow: inset 0 2px #f4ecff;
+    color: var(--room-title-ink);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-shadow: 1px 1px #fff8;
+}
+
+.work-rooms-actions,
+.work-rooms-filters,
+.work-rooms-card-meta {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 9px;
 }
 
-.work-rooms-heading { justify-content: space-between; gap: 16px; }
-.work-rooms-filters { margin-block: 22px; }
-.work-rooms-notice { padding: 12px; background: var(--room-tint); border-radius: 10px; }
+.work-rooms-heading .work-rooms-actions {
+    justify-content: flex-end;
+    margin-top: 12px;
+}
 
+.work-rooms-filters {
+    margin-block: var(--room-gap);
+}
+
+.work-rooms > p,
+.work-rooms-list > p {
+    color: var(--room-muted);
+    font-size: 14px;
+}
+
+.work-rooms .work-rooms-notice {
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid var(--room-field-border);
+    border-radius: 6px;
+    background: var(--room-tint);
+    color: var(--room-accent);
+}
+
+/* 대표 작업방과 가로형 목록 카드 */
 .work-rooms-featured {
     display: grid;
-    grid-template-columns: 1.1fr 1fr;
-    gap: 14px;
-    margin-block: 16px 28px;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: var(--room-gap);
+    margin-block: var(--room-gap);
 }
 
 .work-rooms-card {
-    min-width: 0;
     display: flex;
-    border: 1px solid var(--room-border);
-    border-radius: 14px;
+    min-width: 0;
     overflow: hidden;
+    border: var(--room-border);
+    border-radius: 7px;
     background: #fff;
 }
 
-.work-rooms-card-featured { flex-direction: column; box-shadow: 0 6px 18px #39196e0a; }
-.work-rooms-card-featured:first-child:not(:only-child) { grid-row: span 2; }
-.work-rooms-card-featured:only-child { grid-column: 1 / -1; }
+.work-rooms-card-featured {
+    flex-direction: column;
+    box-shadow: var(--room-shadow);
+}
+
+.work-rooms-card-featured:first-child:not(:only-child) {
+    grid-row: span 2;
+}
+
+.work-rooms-card-featured:only-child {
+    grid-column: 1 / -1;
+}
 
 .work-rooms-cover {
     position: relative;
     flex: 0 0 110px;
     overflow: hidden;
-    background: linear-gradient(130deg, #e8d7fa, #fff5ec);
+    border-right: var(--room-border);
+    background: var(--room-media);
 }
 
 /* ⭐ 대표 카드는 이미지 프레임을 카드의 안쪽 너비에 맞춥니다. */
@@ -85,8 +200,13 @@
     flex: 1 0 108px;
     align-self: stretch;
     width: 100%;
+    border-right: 0;
+    border-bottom: var(--room-border);
 }
-.work-rooms-card-featured:first-child .work-rooms-cover { min-height: 230px; }
+
+.work-rooms-card-featured:first-child .work-rooms-cover {
+    min-height: 230px;
+}
 
 .work-rooms-cover img {
     position: absolute;
@@ -101,12 +221,12 @@
 
 .work-rooms-card-body {
     display: flex;
+    flex: 1;
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    flex: 1;
-    padding: 12px 16px;
     min-width: 0;
+    padding: 12px 16px;
 }
 
 .work-rooms-card-featured .work-rooms-card-body {
@@ -114,22 +234,41 @@
     flex: none;
 }
 
-.work-rooms-card-body p { margin-top: 4px; color: var(--room-muted); font-size: 14px; }
-.work-rooms-card-meta button { margin-left: auto; }
-.work-rooms-count { color: var(--room-muted); white-space: nowrap; }
-
-.work-rooms-tag, .work-rooms-countdown {
-    border-radius: 999px;
-    padding: 4px 10px;
-    width: max-content;
-    background: var(--room-tint);
-    color: #552589;
-    font-size: 13px;
-    font-weight: 700;
+.work-rooms-card-body p {
+    margin-top: 4px;
+    color: var(--room-muted);
+    font-size: 14px;
+    overflow-wrap: anywhere;
 }
 
-.work-rooms-cover .work-rooms-tag { position: absolute; top: 10px; left: 10px; }
-.work-rooms-countdown { font-variant-numeric: tabular-nums; }
+.work-rooms-card-meta button {
+    margin-left: auto;
+}
+
+.work-rooms-count {
+    color: var(--room-muted);
+    white-space: nowrap;
+}
+
+.work-rooms-tag,
+.work-rooms-countdown {
+    width: fit-content;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--room-tint);
+    color: var(--room-accent);
+    font-size: 13px;
+}
+
+.work-rooms-cover .work-rooms-tag {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+}
+
+.work-rooms-countdown {
+    font-variant-numeric: tabular-nums;
+}
 
 .work-rooms-pin {
     position: absolute;
@@ -137,79 +276,141 @@
     right: 14px;
     max-width: 46%;
     padding: 8px 11px;
-    background: #fff5d9;
-    color: #403043;
     border-radius: 2px;
-    transform: rotate(4deg);
-    box-shadow: 0 4px 9px #39292926;
+    background: #fff0b5;
+    box-shadow: 0 4px 9px #49396745;
+    color: var(--room-ink);
     font-size: 13px;
+    overflow-wrap: anywhere;
+    transform: rotate(4deg);
 }
 
-.work-rooms-list { display: grid; gap: 8px; margin-top: 22px; }
-.work-rooms-list h2 { margin-bottom: 4px; }
+.work-rooms-list {
+    display: grid;
+    gap: 12px;
+    margin-top: var(--room-gap);
+}
 
-.work-rooms-dialog {
+/* 방 만들기와 비공개 입장 팝업 */
+.work-rooms .work-rooms-dialog {
     width: min(calc(100% - 32px), 500px);
     max-height: calc(100dvh - 32px);
-    padding: clamp(18px, 4vw, 32px);
-    border: 1px solid var(--room-border);
-    border-radius: 18px;
     background: #fff;
     color: var(--room-ink);
     text-align: left;
-    box-shadow: 0 16px 60px #2513432b;
 }
 
-.work-rooms-dialog::backdrop { background: rgb(31 21 48 / 43%); }
-.work-rooms-form { display: grid; gap: 12px; margin-top: 15px; }
-.work-rooms-form p { color: var(--room-muted); font-size: 14px; }
-.work-rooms-form label { display: grid; gap: 5px; font-weight: 650; }
+.work-rooms-dialog::backdrop {
+    background: #2926496e;
+}
+
+.work-rooms-form {
+    display: grid;
+    gap: 12px;
+    margin-top: 15px;
+}
+
+.work-rooms-form p {
+    color: var(--room-muted);
+    font-size: 14px;
+}
+
+.work-rooms-form label {
+    display: grid;
+    gap: 5px;
+    font-weight: 700;
+}
 
 .work-rooms-form :is(input:not([type="radio"]), select) {
     width: 100%;
-    border: 1px solid #bfa5e9;
-    border-radius: 9px;
-    padding: 10px 12px;
-    background: #fdfbff;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--room-field-border);
+    border-radius: 6px;
+    background: var(--room-media);
     color: var(--room-ink);
     font: inherit;
 }
 
 .work-rooms-visibility {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+    min-width: 0;
+    margin: 0;
     padding: 7px 0 0;
     border: 0;
-    margin: 0;
 }
 
-.work-rooms-visibility legend { padding: 0; font-weight: 650; }
+.work-rooms-visibility legend {
+    padding: 0;
+    font-weight: 700;
+}
+
 .work-rooms-visibility label {
     display: flex;
     justify-content: center;
     align-items: center;
     gap: 6px;
-    border: 1px solid var(--room-border);
-    border-radius: 999px;
+    min-height: 44px;
     padding: 8px;
+    border: 1px solid var(--room-field-border);
+    border-radius: 6px;
     cursor: pointer;
 }
 
-.work-rooms-visibility label:has(input:checked) { background: var(--room-tint); }
-.work-rooms-visibility input { accent-color: var(--room-purple); }
-.work-rooms-toggle-password { justify-self: end; }
-.work-rooms-form .work-rooms-error { color: #9d2246; }
-.work-rooms-dialog footer { justify-content: flex-end; margin-top: 5px; }
+.work-rooms-visibility label:has(input:checked) {
+    border-color: var(--room-accent);
+    background: var(--room-tint);
+    color: var(--room-accent);
+}
+
+.work-rooms-visibility input {
+    accent-color: var(--room-focus);
+}
+
+.work-rooms-toggle-password {
+    justify-self: end;
+}
+
+.work-rooms-form .work-rooms-error {
+    color: #9d2246;
+}
+
+.work-rooms-dialog footer {
+    justify-content: flex-end;
+    margin-top: 5px;
+}
 
 @media (max-width: 760px) {
-    .work-rooms-featured { grid-template-columns: 1fr; }
-    .work-rooms-card-featured:first-child:not(:only-child) { grid-row: auto; }
-    .work-rooms-card-featured:first-child .work-rooms-cover { min-height: 175px; }
-    .work-rooms-list .work-rooms-card-body { align-items: flex-start; flex-direction: column; }
+    .work-rooms-featured {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .work-rooms-card-featured:first-child:not(:only-child) {
+        grid-row: auto;
+    }
+
+    .work-rooms-card-featured:first-child .work-rooms-cover {
+        min-height: 175px;
+    }
+
+    .work-rooms-list .work-rooms-card-body {
+        align-items: flex-start;
+        flex-direction: column;
+    }
 }
 
 @media (max-width: 420px) {
-    .work-rooms-list .work-rooms-cover { flex-basis: 65px; }
-    .work-rooms-card-body { padding: 10px; }
+    .work-rooms {
+        --room-pad: 12px;
+    }
+
+    .work-rooms-list .work-rooms-cover {
+        flex-basis: 65px;
+    }
+
+    .work-rooms-card-body {
+        padding: 10px;
+    }
 }
