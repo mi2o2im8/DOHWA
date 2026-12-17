@@ -4,7 +4,7 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
 // 페이지 이동
-import { Link, useNavigate } from "react-router"
+import { Link, useLocation, useNavigate } from "react-router"
 // Supabase 클라이언트
 import { supabase, setLoginSessionPreference } from "../../../lib/supabase"
 import './LoginPage.css'
@@ -38,6 +38,7 @@ function LoginPage(){
     const [loginMessage, setLoginMessage] = useState('')
 
     const navigate = useNavigate()
+    const { state } = useLocation()
 
     // Supabase 로그인
     const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
@@ -98,7 +99,12 @@ function LoginPage(){
             }
 
             // 로그인 성공 시 홈으로 이동
-            navigate('/', { replace: true })
+            // ⭐ 스테이지의 작가 화면에서 시작한 로그인은 원래 작업으로 돌아갑니다.
+            const stageReturnTo = state?.stageReturnTo
+            const destination = typeof stageReturnTo === 'string' && stageReturnTo.startsWith('/story?')
+                ? stageReturnTo
+                : '/'
+            navigate(destination, { replace: true })
 
         } catch (error) {
             console.error('로그인 오류:', error)

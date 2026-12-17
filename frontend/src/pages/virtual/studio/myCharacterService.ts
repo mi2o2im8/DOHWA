@@ -103,11 +103,14 @@ export async function updateMyCharacter(id: string, editor: Editor) {
     }
 }
 
-export async function listMyCharacters() {
-    const { data, error } = await supabase
+export async function listMyCharacters(ownerId?: string) {
+    const query = supabase
         .from('my_characters')
         .select('id, thumbnail, created_at')
         .order('created_at', { ascending: false })
+
+    // ⭐ 스테이지에서 가져올 때는 편집기를 연 계정 기준으로 조회합니다.
+    const { data, error } = await (ownerId ? query.eq('owner_id', ownerId) : query)
         .returns<CharacterSummary[]>()
 
     if (error) throw error
