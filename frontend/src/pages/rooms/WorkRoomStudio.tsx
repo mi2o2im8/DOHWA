@@ -318,6 +318,7 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
     const [second, setSecond] = useState('')
     const [size, setSize] = useState(100)
     const [widths, setWidths] = useState<Record<string, number>>({})
+    const [tileHeights, setTileHeights] = useState<Record<string, number>>({})
     const [splitWidth, setSplitWidth] = useState<number>()
     const [height, setHeight] = useState<number>()
     const [full, setFull] = useState<string>()
@@ -404,14 +405,43 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
         return () => window.speechSynthesis?.cancel()
     }, [tts, media.headset])
 
-    // ⭐ 화면 너비는 CSS로 고정하고, 썸네일을 위한 높이는 첫 페인트 전에 확보합니다.
+    // ⭐ 분할 보기에서 공유 프레임과 조작 버튼의 자리를 확보합니다.
     useLayoutEffect(() => {
         const frame = stage.current
         const strip = thumbnails.current
-        if (!frame || !strip) return
+        const columns = frame?.closest<HTMLElement>('.workroom-columns')
+        const share = frame?.closest<HTMLElement>('.workroom-share')
+        if (!frame || !columns || !share) return
 
-        function fit() {
-            if (!frame || !strip) return
+        const workroom = columns.closest<HTMLElement>('.workroom')
+        const toolbar = share.querySelector<HTMLElement>('.workroom-toolbar')
+        const chat = columns.querySelector<HTMLElement>('.workroom-chat')
+        const heading = workroom?.querySelector<HTMLElement>('.workroom-heading')
+        const split = layout === 'split' || layout === 'wide'
+        const mobile = window.matchMedia('(max-width: 650px)')
+
+        const fit = () => {
+            if (split && workroom && heading) {
+                const columnsTop = heading.getBoundingClientRect().bottom + window.scrollY
+                    + (parseFloat(getComputedStyle(heading).marginBottom) || 0)
+                const bottomPadding = parseFloat(getComputedStyle(workroom).paddingBottom) || 0
+                const available = window.innerHeight - columnsTop - bottomPadding
+                const shareStyle = getComputedStyle(share)
+                const shareChrome = (toolbar?.getBoundingClientRect().height ?? 0)
+                    + parseFloat(shareStyle.paddingTop) + parseFloat(shareStyle.paddingBottom)
+                    + parseFloat(shareStyle.borderTopWidth) + parseFloat(shareStyle.borderBottomWidth)
+                const rowGap = parseFloat(getComputedStyle(columns).rowGap) || 0
+                const chatSpace = mobile.matches && chat ? chat.getBoundingClientRect().height + rowGap : 0
+                const minimumStage = mobile.matches ? 220 : 150
+                const reserved = Math.max(minimumStage + shareChrome + chatSpace, available)
+
+                columns.style.setProperty('--split-reserved-height', reserved + 'px')
+                frame.style.setProperty('--stage-limit', (reserved - shareChrome - chatSpace) + 'px')
+                return
+            }
+
+            if (!strip) return
+
             const occupied = strip.getBoundingClientRect().bottom - frame.getBoundingClientRect().height
             const available = Math.max(128, window.innerHeight - occupied - 16)
             frame.style.setProperty('--stage-limit', available + 'px')
@@ -419,15 +449,7 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
 
         fit()
         const observer = new ResizeObserver(fit)
-        const workroom = frame.closest('.workroom')
-        const observed = [
-            workroom?.previousElementSibling,
-            workroom?.querySelector('.workroom-heading'),
-            workroom?.querySelector('.workroom-toolbar'),
-
-            strip,
-        ]
-        for (const element of observed) {
+        for (const element of [workroom?.previousElementSibling, heading, toolbar, strip]) {
             if (element) observer.observe(element)
         }
         window.addEventListener('resize', fit)
@@ -435,6 +457,7 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
             observer.disconnect()
             window.removeEventListener('resize', fit)
             frame.style.removeProperty('--stage-limit')
+            columns.style.removeProperty('--split-reserved-height')
         }
     }, [layout, media.terminated])
 
@@ -614,17 +637,13 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
     async function exit(close: boolean) {
         if (busy) return
         setBusy(true)
-        // ⭐ 퇴장 전에 상태 조회와 시그널 요청을 중단합니다.
-        media.stopRoomRequests()
         try {
             eyeTracking.stop()
             await activeRoomRequest(room, close ? 'close' : 'leave', {}, '', !close)
             onLeave()
         } catch (error) {
-            if (close) {
-                media.resumeRoomRequests()
-                report(error)
-            } else onLeave()
+            if (close) report(error)
+            else onLeave()
         } finally {
             setBusy(false)
         }
@@ -638,7 +657,24 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
         const tile = handle.parentElement
         const area = tile?.closest<HTMLElement>('.workroom-stage')
         if (!tile || !area) return
-        const start = { x: event.clientX, y: event.clientY, width: tile.offsetWidth, height: area.offsetHeight }
+        const start = {
+            x: event.clientX,
+            y: event.clientY,
+            width: tile.offsetWidth,
+            height: area.offsetHeight,
+            tileHeight: tile.offsetHeight,
+        }
+        const areaStyle = getComputedStyle(area)
+        const otherTile = stackedGrid ? Array.from(area.children).find((child) => child !== tile) : undefined
+        const remainingHeight = area.getBoundingClientRect().height
+            - (otherTile?.getBoundingClientRect().height ?? 0)
+            - (parseFloat(areaStyle.rowGap) || 0)
+        const cellWidth = layout === 'grid' && !stackedGrid
+            ? parseFloat(areaStyle.gridTemplateColumns)
+            : area.clientWidth
+        const cellHeight = layout === 'grid' && !stackedGrid
+            ? parseFloat(areaStyle.gridTemplateRows)
+            : area.clientHeight
         const pointerId = event.pointerId
         handle.setPointerCapture(pointerId)
         const drag = (pointer: globalThis.PointerEvent) => {
@@ -647,12 +683,20 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
             const horizontal = /[ew]/.test(edge)
             const vertical = /[ns]/.test(edge)
             if (stackedGrid) {
-                const delta = horizontal ? dx : dy * 16 / 9
-                const percent = Math.round((start.width + delta) / area.clientWidth * 100)
-                setSize(Math.max(40, Math.min(100, percent)))
+                // ⭐ 상대 타일의 높이를 유지하고 남은 세로 공간까지 늘립니다.
+                if (horizontal) {
+                    const width = Math.min(cellWidth, Math.max(96, start.width + dx))
+                    setWidths((current) => ({ ...current, [id]: width }))
+                }
+                if (vertical) {
+                    const nextHeight = Math.min(remainingHeight, Math.max(48, start.tileHeight + dy))
+                    setTileHeights((current) => ({ ...current, [id]: nextHeight }))
+                }
             } else if (layout === 'grid') {
                 const delta = horizontal && (!vertical || Math.abs(dx) >= Math.abs(dy)) ? dx : dy * 16 / 9
-                const width = Math.max(112, Math.min(area.clientWidth, start.width + delta))
+                const widthLimit = Math.min(cellWidth, cellHeight * 16 / 9)
+                const minimumWidth = Math.min(64, widthLimit / 2)
+                const width = Math.min(widthLimit, Math.max(minimumWidth, start.width + delta))
                 setWidths((current) => ({ ...current, [id]: width }))
             } else {
                 if (vertical) setHeight(Math.max(150, start.height + dy))
@@ -694,10 +738,15 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
 
     function renderFeed(member: Member, handles: boolean) {
         const gridWidth = widths[member.id]
-        const style = layout === 'grid' && gridWidth
-            ? { '--tile-override': gridWidth + 'px' } as CSSProperties
+        const tileHeight = tileHeights[member.id]
+        const style = handles && layout === 'grid'
+            ? {
+                '--tile-override': gridWidth ? gridWidth + 'px' : undefined,
+                '--tile-height': tileHeight ? tileHeight + 'px' : undefined,
+            } as CSSProperties
             : undefined
-        const edges = layout === 'single' ? ['s'] : resizeHandles
+        // ⭐ 1:1은 같은 크기로 고정하고 드래그 손잡이를 표시하지 않습니다.
+        const edges = layout === 'split' ? [] : layout === 'single' ? ['s'] : resizeHandles
         return (
             <div
                 key={member.id}
@@ -705,6 +754,7 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
                 data-speaking={Boolean(member.mic && member.speaking)}
                 data-member={member.id}
                 style={style}
+                data-resizable={handles && layout === 'grid'}
                 onDoubleClick={handles ? () => setFull(member.id) : undefined}
             >
                 <Feed
@@ -738,13 +788,21 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
 
     const stageStyle = {
         '--tile-scale': size / 100,
-        '--split-width': (splitWidth ?? (layout === 'wide' ? 66.67 : 50)) + '%',
+        '--grid-rows-desktop': Math.ceil(participants.length / 3),
+        '--grid-rows-tablet': Math.ceil(participants.length / 2),
+        '--grid-rows-mobile': participants.length,
+        '--split-width': (layout === 'wide' ? (splitWidth ?? 66.67) : 50) + '%',
         '--frame-height': height ? height + 'px' : undefined,
     } as CSSProperties
     const nativePip = pip && Boolean(document.pictureInPictureElement)
 
     return (
-        <main className="workroom" data-pinned={pinned} data-grid={layout === 'grid'}>
+        <main
+            className="workroom"
+            data-pinned={pinned}
+            data-grid={layout === 'grid'}
+            data-split={layout === 'split' || layout === 'wide'}
+        >
             <small>작업방 / 화면공유</small>
             <div className="workroom-heading">
                 <div className="workroom-actions">
@@ -812,6 +870,7 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
                                 onChange={(event) => {
                                     setSize(Number(event.target.value))
                                     setWidths({})
+                                    setTileHeights({})
                                 }}
                             />
                         </label>
@@ -978,7 +1037,7 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
                 </aside>
             </div>
 
-            {layout !== 'grid' && (
+            {layout === 'single' && (
                 <section className="workroom-participants" ref={thumbnails}>
                     <h2>참여자 화면</h2>
                     <div className="workroom-thumbnails">
