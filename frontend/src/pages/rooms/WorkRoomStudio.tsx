@@ -614,13 +614,17 @@ export default function WorkRoomStudio({ room, invitePassword, onLeave }: {
     async function exit(close: boolean) {
         if (busy) return
         setBusy(true)
+        // ⭐ 퇴장 전에 상태 조회와 시그널 요청을 중단합니다.
+        media.stopRoomRequests()
         try {
             eyeTracking.stop()
             await activeRoomRequest(room, close ? 'close' : 'leave', {}, '', !close)
             onLeave()
         } catch (error) {
-            if (close) report(error)
-            else onLeave()
+            if (close) {
+                media.resumeRoomRequests()
+                report(error)
+            } else onLeave()
         } finally {
             setBusy(false)
         }

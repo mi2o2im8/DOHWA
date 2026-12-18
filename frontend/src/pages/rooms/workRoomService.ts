@@ -58,6 +58,7 @@ export async function roomRequest<T>(
     path: string,
     body?: object,
     keepalive = false,
+    signal?: AbortSignal,
 ): Promise<T> {
     const base = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
     const headers = new Headers()
@@ -68,12 +69,14 @@ export async function roomRequest<T>(
         headers.set('Content-Type', 'application/json')
     }
 
+    // ⭐ 기존 제한 시간과 퇴장 시 요청 취소를 함께 적용합니다.
+    const timeoutSignal = AbortSignal.timeout(keepalive ? 3_000 : 15_000)
     const response = await fetch(base + '/rooms' + path, {
         method: body ? 'POST' : 'GET',
         body: body ? JSON.stringify(body) : undefined,
         headers,
         keepalive,
-        signal: AbortSignal.timeout(keepalive ? 3_000 : 15_000),
+        signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
     })
     const result = await response.json()
     if (!response.ok) {
@@ -119,9 +122,10 @@ export function activeRoomRequest<T>(
     body: object = {},
     query = '',
     keepalive = false,
+    signal?: AbortSignal,
 ) {
     const path = '/' + encodeURIComponent(room.id) + '/' + action + '?peer=' + room.peer + query
-    return roomRequest<T>(path, body, keepalive)
+    return roomRequest<T>(path, body, keepalive, signal)
 }
 
 // ⭐ 업로드용 이미지를 작은 JPEG로 변환해 서버에 저장합니다.

@@ -71,6 +71,9 @@ export function useWorkRoom(room: RoomAccess) {
     const sources = useRef<Sources>({})
     const connections = useRef(new Map<string, Connection>())
     const alive = useRef(false)
+    // ⭐ 퇴장 중 상태 조회 및 시그널 요청을 중단합니다.
+    const exiting = useRef(false)
+    const requestController = useRef<AbortController | null>(null)
     const presence = useRef({ mic: false, headset: true, speaking: false, screen: false, camera: false })
 
     useEffect(() => {
@@ -82,6 +85,17 @@ export function useWorkRoom(room: RoomAccess) {
             camera: Boolean(local.camera),
         }
     }, [local, headset, speaking])
+
+    const stopRoomRequests = useCallback(() => {
+        exiting.current = true
+        requestController.current?.abort()
+    }, [])
+
+    // ⭐ 방 종료 실패 시 상태 조회를 재개합니다.
+    const resumeRoomRequests = useCallback(() => {
+        requestController.current = new AbortController()
+        exiting.current = false
+    }, [])
 
     const updateTracks = useCallback(async (connection: Connection) => {
         const { screen, camera, mic } = sources.current
@@ -145,6 +159,8 @@ export function useWorkRoom(room: RoomAccess) {
 
     useEffect(() => {
         alive.current = true
+        exiting.current = false
+        requestController.current = new AbortController()
         const peers = connections.current
         let active = true
         let timer = 0
@@ -212,12 +228,21 @@ export function useWorkRoom(room: RoomAccess) {
         }
 
         async function poll() {
+            if (!active) return
+            // ⭐ 퇴장 중에는 새 요청을 보내지 않습니다.
+            if (exiting.current) {
+                timer = window.setTimeout(poll, 700)
+                return
+            }
+            const signal = requestController.current?.signal
+            const stopped = () => !active || exiting.current || Boolean(signal?.aborted)
             try {
                 const data = await activeRoomRequest<RoomState>(
                     room, 'state', presence.current,
                     '&after=' + after + '&signal_after=' + signalAfter,
+                    false, signal,
                 )
-                if (!active) return
+                if (stopped()) return
                 setMembers(data.members)
                 setCapacity(data.capacity ?? 6)
                 if (data.messages.length) {
@@ -240,19 +265,20 @@ export function useWorkRoom(room: RoomAccess) {
                 for (const id of remoteIds) {
                     if (!peers.has(id)) connect(id)
                 }
-                for (const signal of data.signals) {
+                for (const receivedSignal of data.signals) {
+                    if (stopped()) return
                     try {
-                        await receive(signal)
+                        await receive(receivedSignal)
                     } catch {
-                        if (active) setConnectionStatus('일부 영상 연결 정보를 처리하지 못했어요.')
+                        if (!stopped()) setConnectionStatus('일부 영상 연결 정보를 처리하지 못했어요.')
                     }
-                    signalAfter = signal.id
+                    signalAfter = receivedSignal.id
                 }
                 for (const [recipient, connection] of peers) {
-                    while (active && connection.outbox.length > 0) {
+                    while (!stopped() && connection.outbox.length > 0) {
                         const next = connection.outbox[0]
                         try {
-                            await activeRoomRequest(room, 'signal', { ...next, recipient })
+                            await activeRoomRequest(room, 'signal', { ...next, recipient }, '', false, signal)
                         } catch (error) {
                             if (!(error instanceof RoomError) || error.status !== 404) throw error
                         }
@@ -261,21 +287,25 @@ export function useWorkRoom(room: RoomAccess) {
                     }
                 }
             } catch (error) {
-                if (!active) return
+                // ⭐ 의도적인 요청 취소와 실제 권한 오류를 구분합니다.
+                if (stopped()) return
                 if (error instanceof RoomError && [401, 403, 410].includes(error.status)) {
                     setConnectionStatus(error.message)
+                    active = false
                     setTerminated(true)
                     return
                 }
                 setConnectionStatus('서버에 다시 연결하는 중이에요.')
+            } finally {
+                if (active) timer = window.setTimeout(poll, 700)
             }
-            if (active) timer = window.setTimeout(poll, 700)
         }
 
         void poll()
         return () => {
             active = false
             alive.current = false
+            requestController.current?.abort()
             window.clearTimeout(timer)
             for (const connection of peers.values()) connection.pc.close()
             peers.clear()
@@ -295,5 +325,6 @@ export function useWorkRoom(room: RoomAccess) {
     return {
         capacity, members, messages, remote, local, headset, speaking,
         connectionStatus, terminated, setHeadset, toggleSource,
+        stopRoomRequests, resumeRoomRequests,
     }
 }

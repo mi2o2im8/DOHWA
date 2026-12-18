@@ -8,15 +8,15 @@ import json
 import os
 import random
 import secrets
-import sqlite3
 import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import httpx
+import psycopg
+from psycopg.rows import dict_row
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
@@ -34,65 +34,34 @@ def update_steady_rooms(db, now):
     db.execute("""
         DELETE FROM steady_rooms
         WHERE room NOT IN (
-            SELECT room FROM members GROUP BY room HAVING COUNT(DISTINCT user) >= 3
+            SELECT room FROM members GROUP BY room HAVING COUNT(DISTINCT "user") >= 3
         )
     """)
     db.execute("""
-        INSERT OR IGNORE INTO steady_rooms (room, since)
-        SELECT m.room, ? FROM members m JOIN rooms r ON r.id = m.room
-        WHERE r.number IS NULL AND r.closed = 0
-        GROUP BY m.room HAVING COUNT(DISTINCT m.user) >= 3
+        INSERT INTO steady_rooms (room, since)
+        SELECT m.room, %s FROM members m JOIN rooms r ON r.id = m.room
+        WHERE r.number IS NULL AND r.closed = FALSE
+        GROUP BY m.room HAVING COUNT(DISTINCT m."user") >= 3
+        ON CONFLICT (room) DO NOTHING
     """, (now,))
 
 
 # ⭐ 방과 메시지는 접속 상태와 별개로 영속 저장합니다.
 @contextmanager
 def transaction():
-    path = os.getenv("DOHWA_WORKROOM_DB", str(Path(__file__).with_name("workrooms.sqlite3")))
-    connection = sqlite3.connect(path, timeout=10)
-    connection.row_factory = sqlite3.Row
-    try:
-        connection.executescript("""
-            PRAGMA foreign_keys = ON;
-            CREATE TABLE IF NOT EXISTS rooms (
-                id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL,
-                category TEXT NOT NULL, number TEXT UNIQUE, password TEXT,
-                closed INTEGER NOT NULL DEFAULT 0, created REAL NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS members (
-                room TEXT REFERENCES rooms(id), peer TEXT, user TEXT, name TEXT,
-                expires REAL, mic INTEGER DEFAULT 0, headset INTEGER DEFAULT 1,
-                speaking INTEGER DEFAULT 0, screen INTEGER DEFAULT 0, camera INTEGER DEFAULT 0,
-                PRIMARY KEY (room, peer)
-            );
-            CREATE TABLE IF NOT EXISTS steady_rooms (
-                room TEXT PRIMARY KEY REFERENCES rooms(id), since REAL NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS room_limits (
-                room TEXT PRIMARY KEY REFERENCES rooms(id), capacity INTEGER NOT NULL
-                    CHECK (capacity BETWEEN 1 AND 6)
-            );
-            CREATE TABLE IF NOT EXISTS room_covers (
-                room TEXT PRIMARY KEY REFERENCES rooms(id), image TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS messages (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT REFERENCES rooms(id),
-                name TEXT, body TEXT, created REAL
-            );
-            CREATE TABLE IF NOT EXISTS signals (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT REFERENCES rooms(id),
-                sender TEXT, recipient TEXT, body TEXT, created REAL
-            );
-        """)
-        connection.execute("BEGIN IMMEDIATE")
+    # ⭐ Supabase PostgreSQL을 사용하며, 기존 SQLite 파일은 수정하지 않습니다.
+    url = os.getenv("DOHWA_WORKROOM_DATABASE_URL")
+    if not url:
+        raise HTTPException(503, "작업방 데이터베이스 설정을 확인해 주세요.")
+    with psycopg.connect(url, sslmode="require", connect_timeout=10, row_factory=dict_row) as connection:
+        connection.execute("SET LOCAL search_path TO dohwa_workrooms, pg_catalog")
+        # ⭐ 기존 BEGIN IMMEDIATE처럼 작업방 트랜잭션을 직렬화하여 정원 경쟁을 방지합니다.
+        connection.execute("SELECT pg_advisory_xact_lock(604181226)")
         now = time.time()
-        connection.execute("DELETE FROM members WHERE expires < ?", (now,))
-        connection.execute("DELETE FROM signals WHERE created < ?", (now - 60,))
+        connection.execute("DELETE FROM members WHERE expires < %s", (now,))
+        connection.execute("DELETE FROM signals WHERE created < %s", (now - 60,))
         update_steady_rooms(connection, now)
         yield connection
-        connection.commit()
-    finally:
-        connection.close()
 
 
 class Identity(BaseModel):
@@ -178,17 +147,23 @@ def password_hash(password, salt):
 
 
 def get_room(db, room_id):
-    room = db.execute("SELECT * FROM rooms WHERE id = ?", (room_id,)).fetchone()
+    # ⭐ UUID 컬럼에 잘못된 방 번호가 전달되면 기존 404 응답을 유지합니다.
+    try:
+        room_id = UUID(str(room_id))
+    except (ValueError, TypeError):
+        raise HTTPException(404, "작업방을 찾을 수 없어요.") from None
+    room = db.execute("SELECT * FROM rooms WHERE id = %s", (room_id,)).fetchone()
     if not room:
         raise HTTPException(404, "작업방을 찾을 수 없어요.")
     if room["closed"]:
         raise HTTPException(410, "종료된 작업방이에요.")
-    return room
+    # ⭐ 기존 문자열 ID 비교 및 API 응답 형식을 유지합니다.
+    return room | {"id": str(room["id"]), "owner": str(room["owner"])}
 
 
 def require_member(db, room_id, peer, user):
     member = db.execute(
-        "SELECT * FROM members WHERE room = ? AND peer = ? AND user = ?",
+        "SELECT * FROM members WHERE room = %s AND peer = %s AND \"user\" = %s",
         (room_id, str(peer), user.id),
     ).fetchone()
     if not member:
@@ -202,15 +177,15 @@ def list_rooms():
     today = now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
     with transaction() as db:
         rows = db.execute("""
-            SELECT r.id, r.name, r.category, COUNT(m.peer) AS memberCount,
-                   c.image AS coverUrl, l.capacity, s.since, r.created
+            SELECT r.id, r.name, r.category, COUNT(m.peer) AS "memberCount",
+                   c.image AS "coverUrl", l.capacity, s.since, r.created
             FROM rooms r
             LEFT JOIN members m ON m.room = r.id
             LEFT JOIN room_covers c ON c.room = r.id
             LEFT JOIN room_limits l ON l.room = r.id
             LEFT JOIN steady_rooms s ON s.room = r.id
-            WHERE r.closed = 0 AND r.number IS NULL
-            GROUP BY r.id ORDER BY r.created DESC, r.id
+            WHERE r.closed = FALSE AND r.number IS NULL
+            GROUP BY r.id, c.image, l.capacity, s.since ORDER BY r.created DESC, r.id
         """).fetchall()
     eligible = [
         row for row in rows
@@ -230,7 +205,7 @@ def list_rooms():
 
 def room_listing(row):
     return {
-        "id": row["id"], "name": row["name"], "category": row["category"],
+        "id": str(row["id"]), "name": row["name"], "category": row["category"],
         "memberCount": row["memberCount"], "description": "", "capacity": row["capacity"] or CAPACITY,
         "coverUrl": row["coverUrl"],
     }
@@ -241,15 +216,15 @@ def room_listing(row):
 def list_my_rooms(user: User, include_public: bool = False):
     with transaction() as db:
         rows = db.execute("""
-            SELECT r.id, r.name, r.category, COUNT(m.peer) AS memberCount,
-                   c.image AS coverUrl, l.capacity, r.number IS NOT NULL AS isPrivate
+            SELECT r.id, r.name, r.category, COUNT(m.peer) AS "memberCount",
+                   c.image AS "coverUrl", l.capacity, r.number IS NOT NULL AS "isPrivate"
             FROM rooms r
             LEFT JOIN members m ON m.room = r.id
             LEFT JOIN room_covers c ON c.room = r.id
             LEFT JOIN room_limits l ON l.room = r.id
-            WHERE r.closed = 0 AND r.owner = ?
-              AND (? OR r.number IS NOT NULL)
-            GROUP BY r.id ORDER BY r.created DESC, r.id
+            WHERE r.closed = FALSE AND r.owner = %s
+              AND (%s OR r.number IS NOT NULL)
+            GROUP BY r.id, c.image, l.capacity ORDER BY r.created DESC, r.id
         """, (user.id, include_public)).fetchall()
 
     if include_public:
@@ -284,14 +259,14 @@ def update_room_cover(room_id: str, peer: UUID, data: CoverUpdate, user: User):
         require_member(db, room_id, peer, user)
         validate_cover(data.cover)
         db.execute("""
-            INSERT INTO room_covers (room, image) VALUES (?, ?)
+            INSERT INTO room_covers (room, image) VALUES (%s, %s)
             ON CONFLICT (room) DO UPDATE SET image = excluded.image
         """, (room_id, data.cover))
     return {"ok": True}
 
 
 def room_capacity(db, room_id):
-    row = db.execute("SELECT capacity FROM room_limits WHERE room = ?", (room_id,)).fetchone()
+    row = db.execute("SELECT capacity FROM room_limits WHERE room = %s", (room_id,)).fetchone()
     return row["capacity"] if row else CAPACITY
 
 
@@ -303,11 +278,11 @@ def change_room_capacity(room_id: str, peer: UUID, data: RoomLimit, user: User):
         require_member(db, room_id, peer, user)
         if room["owner"] != user.id:
             raise HTTPException(403, "방장만 입장 정원을 바꿀 수 있어요.")
-        count = db.execute("SELECT COUNT(*) FROM members WHERE room = ?", (room_id,)).fetchone()[0]
+        count = db.execute("SELECT COUNT(*) AS count FROM members WHERE room = %s", (room_id,)).fetchone()["count"]
         if data.capacity < count:
             raise HTTPException(409, "현재 참여 인원보다 정원을 낮출 수 없어요.")
         db.execute("""
-            INSERT INTO room_limits (room, capacity) VALUES (?, ?)
+            INSERT INTO room_limits (room, capacity) VALUES (%s, %s)
             ON CONFLICT (room) DO UPDATE SET capacity = excluded.capacity
         """, (room_id, data.capacity))
     return {"capacity": data.capacity}
@@ -327,22 +302,22 @@ def create_room(data: RoomCreate, user: User):
         if data.visibility == "private":
             for _ in range(20):
                 number = str(secrets.randbelow(900000) + 100000)
-                if not db.execute("SELECT 1 FROM rooms WHERE number = ?", (number,)).fetchone():
+                if not db.execute("SELECT 1 FROM rooms WHERE number = %s", (number,)).fetchone():
                     break
             else:
                 raise HTTPException(503, "방 번호를 만드는 중 오류가 발생했어요.")
             password = password_hash(data.password, secrets.token_hex(16))
         db.execute(
-            "INSERT INTO rooms VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+            "INSERT INTO rooms (id, owner, name, category, number, password, closed, created) VALUES (%s, %s, %s, %s, %s, %s, FALSE, %s)",
             (room_id, user.id, name, data.category, number, password, time.time()),
         )
-        db.execute("INSERT INTO room_limits VALUES (?, ?)", (room_id, data.capacity))
+        db.execute("INSERT INTO room_limits (room, capacity) VALUES (%s, %s)", (room_id, data.capacity))
         if data.cover:
-            db.execute("INSERT INTO room_covers VALUES (?, ?)", (room_id, data.cover))
+            db.execute("INSERT INTO room_covers (room, image) VALUES (%s, %s)", (room_id, data.cover))
         # ⭐ 방 생성과 방장 입장을 동일한 트랜잭션에서 처리합니다.
         if data.peer is not None:
             db.execute(
-                "INSERT INTO members (room, peer, user, name, expires) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO members (room, peer, \"user\", name, expires) VALUES (%s, %s, %s, %s, %s)",
                 (room_id, str(data.peer), user.id, user.name, time.time() + LEASE_SECONDS),
             )
     return {
@@ -355,30 +330,30 @@ def create_room(data: RoomCreate, user: User):
 def join_room(room_reference: str, data: Join, user: User):
     peer = str(data.peer)
     with transaction() as db:
-        lookup = db.execute("SELECT id FROM rooms WHERE number = ?", (room_reference,)).fetchone()
+        lookup = db.execute("SELECT id FROM rooms WHERE number = %s", (room_reference,)).fetchone()
         room = get_room(db, lookup["id"] if lookup else room_reference)
         room_id = room["id"]
         existing = db.execute(
-            "SELECT user FROM members WHERE room = ? AND peer = ?", (room_id, peer)
+            "SELECT \"user\" FROM members WHERE room = %s AND peer = %s", (room_id, peer)
         ).fetchone()
-        if existing and existing["user"] != user.id:
+        if existing and str(existing["user"]) != user.id:
             raise HTTPException(403, "다시 입장해 주세요.")
         previous = db.execute(
-            "SELECT 1 FROM members WHERE room = ? AND peer = ? AND user = ?",
-            (room_id, str(data.previous), user.id),
+            "SELECT 1 FROM members WHERE room = %s AND peer = %s AND \"user\" = %s",
+            (room_id, str(data.previous) if data.previous is not None else None, user.id),
         ).fetchone()
         if room["password"] and not existing and not previous and room["owner"] != user.id:
             salt = room["password"].split(":")[0]
             if not data.password or not hmac.compare_digest(password_hash(data.password, salt), room["password"]):
                 raise HTTPException(403, "방 번호 또는 비밀번호를 확인해 주세요.")
         if previous and data.previous != data.peer:
-            db.execute("DELETE FROM members WHERE room = ? AND peer = ?", (room_id, str(data.previous)))
-        count = db.execute("SELECT COUNT(*) FROM members WHERE room = ?", (room_id,)).fetchone()[0]
+            db.execute("DELETE FROM members WHERE room = %s AND peer = %s", (room_id, str(data.previous)))
+        count = db.execute("SELECT COUNT(*) AS count FROM members WHERE room = %s", (room_id,)).fetchone()["count"]
         capacity = room_capacity(db, room_id)
         if not existing and count >= capacity:
             raise HTTPException(409, "작업방의 정원이 찼어요.")
         db.execute("""
-            INSERT INTO members (room, peer, user, name, expires) VALUES (?, ?, ?, ?, ?)
+            INSERT INTO members (room, peer, "user", name, expires) VALUES (%s, %s, %s, %s, %s)
             ON CONFLICT (room, peer) DO UPDATE SET expires = excluded.expires
         """, (room_id, peer, user.id, user.name, time.time() + LEASE_SECONDS))
         update_steady_rooms(db, time.time())
@@ -395,28 +370,28 @@ def room_state(room_id: str, peer: UUID, presence: Presence, user: User, after: 
         get_room(db, room_id)
         require_member(db, room_id, peer, user)
         db.execute("""
-            UPDATE members SET expires = ?, mic = ?, headset = ?, speaking = ?, screen = ?, camera = ?
-            WHERE room = ? AND peer = ?
+            UPDATE members SET expires = %s, mic = %s, headset = %s, speaking = %s, screen = %s, camera = %s
+            WHERE room = %s AND peer = %s
         """, (time.time() + LEASE_SECONDS, presence.mic, presence.headset, presence.speaking,
               presence.screen, presence.camera, room_id, peer_id))
         members = db.execute("""
             SELECT peer AS id, name, mic, headset, speaking, screen, camera
-            FROM members WHERE room = ? ORDER BY peer
+            FROM members WHERE room = %s ORDER BY peer
         """, (room_id,))
         messages = db.execute("""
             SELECT id, name, body, created FROM messages
-            WHERE room = ? AND id > ? ORDER BY id LIMIT 200
+            WHERE room = %s AND id > %s ORDER BY id LIMIT 200
         """, (room_id, after))
         signals = db.execute("""
-            SELECT id, sender, body FROM signals WHERE room = ? AND recipient = ? AND id > ?
+            SELECT id, sender, body FROM signals WHERE room = %s AND recipient = %s AND id > %s
             ORDER BY id LIMIT 200
         """, (room_id, peer_id, signal_after))
         return {
-            "members": [dict(row) for row in members],
+            "members": [dict(row) | {"id": str(row["id"])} for row in members],
             "capacity": room_capacity(db, room_id),
             "messages": [dict(row) for row in messages],
             "signals": [
-                {"id": row["id"], "sender": row["sender"], **json.loads(row["body"])}
+                {"id": row["id"], "sender": str(row["sender"]), **json.loads(row["body"])}
                 for row in signals
             ],
         }
@@ -432,11 +407,11 @@ def signal_peer(room_id: str, peer: UUID, signal: Signal, user: User):
         require_member(db, room_id, peer, user)
         recipient = str(signal.recipient)
         if not db.execute(
-            "SELECT 1 FROM members WHERE room = ? AND peer = ?", (room_id, recipient)
+            "SELECT 1 FROM members WHERE room = %s AND peer = %s", (room_id, recipient)
         ).fetchone():
             raise HTTPException(404, "참여자가 연결을 종료했어요.")
         db.execute(
-            "INSERT INTO signals (room, sender, recipient, body, created) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO signals (room, sender, recipient, body, created) VALUES (%s, %s, %s, %s, %s)",
             (room_id, str(peer), recipient, body, time.time()),
         )
     return {"ok": True}
@@ -451,7 +426,7 @@ def write_message(room_id: str, peer: UUID, message: Message, user: User):
         get_room(db, room_id)
         member = require_member(db, room_id, peer, user)
         db.execute(
-            "INSERT INTO messages (room, name, body, created) VALUES (?, ?, ?, ?)",
+            "INSERT INTO messages (room, name, body, created) VALUES (%s, %s, %s, %s)",
             (room_id, member["name"], body, time.time()),
         )
     return {"ok": True}
@@ -493,7 +468,7 @@ def roll_dice(room_id: str, peer: UUID, user: User):
         get_room(db, room_id)
         require_member(db, room_id, peer, user)
         db.execute(
-            "INSERT INTO messages (room, name, body, created) VALUES (?, ?, ?, ?)",
+            "INSERT INTO messages (room, name, body, created) VALUES (%s, %s, %s, %s)",
             (room_id, "캐릭터봇", body, time.time()),
         )
     return {"ok": True}
@@ -501,8 +476,12 @@ def roll_dice(room_id: str, peer: UUID, user: User):
 
 @router.post("/{room_id}/leave")
 def leave_room(room_id: str, peer: UUID, user: User):
+    try:
+        room_id = str(UUID(room_id))
+    except ValueError:
+        return {"ok": True}
     with transaction() as db:
-        db.execute("DELETE FROM members WHERE room = ? AND peer = ? AND user = ?", (room_id, str(peer), user.id))
+        db.execute("DELETE FROM members WHERE room = %s AND peer = %s AND \"user\" = %s", (room_id, str(peer), user.id))
         update_steady_rooms(db, time.time())
     return {"ok": True}
 
@@ -513,10 +492,10 @@ def close_room(room_id: str, user: User):
         room = get_room(db, room_id)
         if room["owner"] != user.id:
             raise HTTPException(403, "방장만 작업방을 종료할 수 있어요.")
-        db.execute("UPDATE rooms SET closed = 1 WHERE id = ?", (room_id,))
-        db.execute("DELETE FROM steady_rooms WHERE room = ?", (room_id,))
-        db.execute("DELETE FROM room_covers WHERE room = ?", (room_id,))
-        db.execute("DELETE FROM messages WHERE room = ?", (room_id,))
-        db.execute("DELETE FROM members WHERE room = ?", (room_id,))
-        db.execute("DELETE FROM signals WHERE room = ?", (room_id,))
+        db.execute("UPDATE rooms SET closed = TRUE WHERE id = %s", (room_id,))
+        db.execute("DELETE FROM steady_rooms WHERE room = %s", (room_id,))
+        db.execute("DELETE FROM room_covers WHERE room = %s", (room_id,))
+        db.execute("DELETE FROM messages WHERE room = %s", (room_id,))
+        db.execute("DELETE FROM members WHERE room = %s", (room_id,))
+        db.execute("DELETE FROM signals WHERE room = %s", (room_id,))
     return {"ok": True}

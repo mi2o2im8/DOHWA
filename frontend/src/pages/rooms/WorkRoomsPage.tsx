@@ -575,16 +575,19 @@ function RoomCard({ room, featured, isPrivate, busy, onJoin }: {
                 <div className="work-rooms-card-info">
                     <h3>
                         <span>{room.name}</span>
+                        {/* ⭐ 비공개방 아이콘의 외부 링크 제거 */}
                         {isPrivate && (
-                            <a
+                            <span
                                 className="work-rooms-lock"
-                                href="https://github.com/tailwindlabs/heroicons/blob/v2.2.0/optimized/24/outline/lock-closed.svg"
-                                title="비공개방 · 자물쇠 아이콘 출처 Heroicons (MIT)"
-                                target="_blank"
-                                rel="noreferrer"
+                                title="비공개방"
                             >
-                                <img src={lockIcon} width={16} height={16} alt="비공개방 · 아이콘 출처" />
-                            </a>
+                                <img
+                                    src={lockIcon}
+                                    width={16}
+                                    height={16}
+                                    alt="비공개방"
+                                />
+                            </span>
                         )}
                     </h3>
                     <span className="work-rooms-tag">#{categoryLabel}</span>
