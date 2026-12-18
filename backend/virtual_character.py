@@ -1,4 +1,4 @@
-"""AI-assisted editing for head-to-waist character illustrations."""
+"""AI-assisted editing for character illustrations."""
 
 import base64
 import binascii
@@ -20,7 +20,6 @@ MAX_BODY_BYTES = 8_000_000
 
 class CharacterImage(BaseModel):
     image: str = Field(max_length=5_000_000)
-    upper_body_confirmed: bool
 
 
 class RestorationRequest(CharacterImage):
@@ -38,8 +37,6 @@ async def read_payload(request, schema):
         payload = schema.model_validate_json(body)
     except ValidationError:
         raise HTTPException(422, "이미지 제출 형식을 확인해 주세요.") from None
-    if not payload.upper_body_confirmed:
-        raise HTTPException(422, "머리부터 허리까지만 보이는 그림을 제출해 주세요.")
     return payload
 
 
@@ -99,16 +96,6 @@ def detect(image, labels, threshold):
     return list(zip(result["text_labels"], result["boxes"].tolist(), result["scores"].tolist()))
 
 
-# 허리까지 허용하고 골반과 하반신이 감지된 제출은 거절한다.
-def validate_framing(image):
-    forbidden = ["hips", "thigh", "leg", "foot"]
-    detections = detect(image, ["head", *forbidden], threshold=0.28)
-    if any(label in forbidden for label, _, _ in detections):
-        raise HTTPException(422, "골반이나 하반신이 감지됐어요. 머리부터 허리까지만 남도록 잘라 다시 제출해 주세요.")
-    if not any(label == "head" for label, _, _ in detections):
-        raise HTTPException(422, "머리 영역을 확인하기 어려워요. 정면 상반신 그림을 올려주세요.")
-
-
 def to_rgb(image):
     from PIL import Image
 
@@ -122,7 +109,6 @@ def segment(payload):
 
     source = decode_png(payload.image)
     image = to_rgb(source)
-    validate_framing(image)
     detections = detect(image, ["bangs", "face", "eye"], threshold=0.25)
     # 화면에서 보이는 왼쪽·오른쪽 눈을 각각 저장한다.
     layers = {
@@ -187,7 +173,6 @@ def restore(payload):
     if not mask.getbbox():
         raise HTTPException(422, "채울 영역을 먼저 지정해 주세요.")
     image = to_rgb(source)
-    validate_framing(image)
 
     # 눈 마스크 주변의 피부까지 포함해서 잘라낸다.
     crop_box = (0, 0, source.width, source.height)

@@ -128,7 +128,7 @@ export async function detectLayers(editor: Editor, signal: AbortSignal) {
     const response = await fetch(`${base.replace(/\/$/, '')}/virtual/segment`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: editor.source.toDataURL('image/png').split(',')[1], upper_body_confirmed: true }),
+        body: JSON.stringify({ image: editor.source.toDataURL('image/png').split(',')[1] }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
     })
     const result = await response.json()

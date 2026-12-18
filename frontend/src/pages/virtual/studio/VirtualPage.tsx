@@ -11,8 +11,11 @@ import { brushStroke, changeHistory, createEditor, detectLayers, drawEdit,
 import type { Editor, LayerId, Motion, Point, Tool } from './characterEditor'
 import './VirtualPage.css'
 
-const tools: { id: Tool; label: string }[] = [
-    { id: 'add', label: '영역 추가' }, { id: 'erase', label: '지우기' }, { id: 'pivot', label: '기준점 지정' },
+type BrushTool = Exclude<Tool, 'pivot'>
+
+const tools: { id: BrushTool; label: string }[] = [
+    { id: 'add', label: '영역 추가' },
+    { id: 'erase', label: '지우기' },
 ]
 
 function readOriginal(file: File) {
@@ -118,7 +121,7 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
     const [active, setActive] = useState<LayerId>('eyeL')
 
     // 현재 선택한 편집 도구 (기본값은 영역 추가)
-    const [tool, setTool] = useState<Tool>('add')
+    const [tool, setTool] = useState<BrushTool>('add')
 
     // 현재 브러시 크기 (기본값은 26)
     const [size, setSize] = useState(26)
@@ -128,9 +131,6 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
 
     // 현재 자동 감지가 진행 중인지 여부
     const [detecting, setDetecting] = useState(false)
-
-    // 자동 감지가 실패했는지 여부
-    const [detectionFailed, setDetectionFailed] = useState(false)
 
     // 화면에 보여 줄 진행 상태 안내 문구
     const [status, setStatus] = useState('')
@@ -220,7 +220,6 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
         const controller = new AbortController()
         request.current = controller
         setDetecting(true)
-        setDetectionFailed(false)
         setStatus('AI가 그림의 영역을 감지하고 있어요. 브러시 편집을 시작할 수 있어요.')
         try {
             const found = await detectLayers(next, controller.signal)
@@ -234,7 +233,6 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
             if (!controller.signal.aborted) {
                 const detail = error instanceof Error && !(error instanceof TypeError || error instanceof SyntaxError)
                     ? error.message : '영역 감지 서버에 연결할 수 없어요.'
-                setDetectionFailed(true)
                 setStatus(`${detail} 원본을 유지했어요. 브러시로 계속 편집할 수 있어요.`)
             }
         } finally {
@@ -248,10 +246,8 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
         const layer = editor.layers[active]
         startEdit(layer)
         brushStroke(layer, tool, size, point, point)
-        if (tool !== 'pivot') {
-            event.currentTarget.setPointerCapture(event.pointerId)
-            drag.current = { pointer: event.pointerId, layer: active, point, tool, size }
-        }
+        event.currentTarget.setPointerCapture(event.pointerId)
+        drag.current = { pointer: event.pointerId, layer: active, point, tool, size }
         refresh()
     }
 
@@ -304,7 +300,10 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
     const pendingLabel = isEditing ? '저장 중…' : '등록 중…'
     return <main className="dohwa-studio">
         <header className="dohwa-studio-header">
-            <div><Link to="/virtual">버추얼 갤러리</Link><h1>{isEditing ? '마이버추얼 수정' : '마이캐릭터 제작'}</h1></div>
+            <Link className="dohwa-studio-back" to="/virtual" aria-label="버추얼 갤러리로 돌아가기">
+                <span aria-hidden="true">←</span>
+            </Link>
+            <h1>{isEditing ? '마이버추얼 수정' : '마이캐릭터 제작'}</h1>
         </header>
         {isEditing && !editor && (
             <p role={loadError ? 'alert' : 'status'}>
@@ -314,7 +313,7 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
         <div className="dohwa-studio-grid" inert={registering}>
             <aside className="dohwa-studio-panel">
                 <h2>이미지와 레이어</h2>
-                <p>머리부터 허리까지 담긴 상반신 그림을 사용해 주세요.</p>
+                <p>편집할 캐릭터 이미지를 올려 주세요.</p>
                 {!isEditing && (
                     <label className="dohwa-studio-upload">
                         이미지 업로드
@@ -327,19 +326,41 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
                     </label>
                 )}
                 {uploadError && <p role="alert">{uploadError}</p>}
-                <div className="dohwa-studio-original">
-                    {editor ? <img src={editor.original} alt="원본 캐릭터" /> : <span>원본 미리보기</span>}
-                </div>
-                <p className="dohwa-studio-detection" role="status">{status}</p>
-                {editor && detectionFailed && <button type="button" disabled={detecting}
-                    onClick={() => void runDetection(editor)}>자동 감지 다시 시도</button>}
+                {/* ⭐ 이미지 업로드 후 기존 자동 감지로 다시 시도할 수 있는 영역 */}
+                {!isEditing && (
+                    <div className="dohwa-studio-detection">
+                        <h3>AI 자동 감지</h3>
+                        <p>이미지를 올리면 AI가 눈과 앞머리 영역을 찾아요. 나머지 영역은 브러시로 지정할 수 있어요.</p>
+                        <button
+                            type="button"
+                            disabled={!editor || detecting}
+                            onClick={() => { if (editor && !detecting) void runDetection(editor) }}
+                        >
+                            자동 감지 다시 시도
+                        </button>
+                        <p className="dohwa-studio-detection-status" role="status">{status}</p>
+                    </div>
+                )}
                 <h3>레이어</h3>
                 {groups.map(({ label, layers }) => <details key={label} className="dohwa-studio-group" open>
                     <summary>{label}</summary>
-                    {layers.map((id) => <button type="button" key={id} aria-pressed={id === active}
-                        onClick={() => setActive(id)}>
-                        {labels[id]}{detected.includes(id) && <small>자동 감지</small>}
-                    </button>)}
+                    <div className="dohwa-studio-layer-grid">
+                        {layers.map((id) => {
+                            const isDetected = detected.includes(id)
+                            return (
+                                <button
+                                    type="button"
+                                    key={id}
+                                    aria-pressed={id === active}
+                                    aria-label={isDetected ? `${labels[id]}, 자동 감지됨` : undefined}
+                                    data-detected={isDetected ? 'true' : undefined}
+                                    onClick={() => setActive(id)}
+                                >
+                                    {labels[id]}
+                                </button>
+                            )
+                        })}
+                    </div>
                 </details>)}
                 <h3>브러시 도구</h3>
                 <fieldset disabled={!editor}>
@@ -413,10 +434,10 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
         <dialog className="dohwa-studio-review" ref={dialog} aria-labelledby="dohwa-studio-review-title"
             onClose={() => setReview(undefined)}>
             <h2 id="dohwa-studio-review-title">캐릭터 이미지 확인</h2>
-            <p>캐릭터의 머리부터 허리까지 보이는지 확인해 주세요.</p>
+            <p>선택한 이미지가 맞는지 확인해 주세요.</p>
             {review && <img src={review.original} alt="선택한 캐릭터 이미지" />}
             <label className="dohwa-studio-check"><input type="checkbox" checked={confirmed}
-                onChange={(event) => setConfirmed(event.target.checked)} /> 머리부터 허리까지 담긴 이미지예요</label>
+                onChange={(event) => setConfirmed(event.target.checked)} /> 이 이미지로 편집할게요</label>
             <div className="dohwa-studio-buttons">
                 <button type="button" onClick={() => dialog.current?.close()}>취소</button>
                 <button type="button" onClick={() => upload.current?.click()}>다른 이미지 선택</button>

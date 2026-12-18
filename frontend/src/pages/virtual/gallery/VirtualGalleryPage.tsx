@@ -89,93 +89,103 @@ export default function VirtualGalleryPage() {
 
     return (
         <main className="virtual-gallery">
-            {/* 갤러리 제목과 기존 제작 경로 */}
-            <div className="virtual-gallery-heading">
-                <h1>버추얼 갤러리</h1>
-                <Link to="/virtual/create">마이 버추얼 만들기</Link>
-            </div>
+            {/* ⭐ 프로토타입의 제목 창 안에 검색·정렬과 제작 링크 배치 */}
+            <header className="virtual-gallery-heading virtual-window">
+                <h1 className="virtual-window-title">
+                    <img src={`${import.meta.env.BASE_URL}home-icons/heart.svg`} alt="" />
+                    버추얼 갤러리
+                </h1>
+                <div className="virtual-gallery-toolbar">
+                    {/* 작품명·작가명 검색과 결과 정렬 */}
+                    <div className="virtual-gallery-filters">
+                        <label>
+                            <span>작품 검색</span>
+                            <input
+                                type="search"
+                                maxLength={100}
+                                value={query}
+                                placeholder="작품명 또는 작가명"
+                                onCompositionStart={() => {
+                                    isComposing.current = true
+                                }}
+                                onCompositionEnd={(event) => {
+                                    const value = event.currentTarget.value
 
-            {/* 작품명·작가명 검색과 결과 정렬 */}
-            <div className="virtual-gallery-filters">
-                <label>
-                    <span>작품 검색</span>
-                    <input
-                        type="search"
-                        maxLength={100}
-                        value={query}
-                        placeholder="작품명 또는 작가명"
-                        onCompositionStart={() => {
-                            isComposing.current = true
-                        }}
-                        onCompositionEnd={(event) => {
-                            const value = event.currentTarget.value
+                                    isComposing.current = false
+                                    setQuery(value)
+                                    updateFilter('q', value)
+                                }}
+                                onChange={(event) => {
+                                    const value = event.currentTarget.value
+                                    setQuery(value)
 
-                            isComposing.current = false
-                            setQuery(value)
-                            updateFilter('q', value)
-                        }}
-                        onChange={(event) => {
-                            const value = event.currentTarget.value
-                            setQuery(value)
+                                    if (!isComposing.current) {
+                                        updateFilter('q', value)
+                                    }
+                                }}
+                            />
+                        </label>
 
-                            if (!isComposing.current) {
-                                updateFilter('q', value)
-                            }
-                        }}
-                    />
-                </label>
-
-                <label>
-                    <span>정렬</span>
-                    <select
-                        value={sort.value}
-                        onChange={(event) => updateFilter('sort', event.target.value)}
-                    >
-                        {virtualGallerySorts.map(({ value, label }) => (
-                            <option key={value} value={value}>
-                                {label}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-            </div>
+                        <label>
+                            <span>정렬</span>
+                            <select
+                                value={sort.value}
+                                onChange={(event) => updateFilter('sort', event.target.value)}
+                            >
+                                {virtualGallerySorts.map(({ value, label }) => (
+                                    <option key={value} value={value}>
+                                        {label}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    </div>
+                    <Link className="virtual-action" to="/virtual/create">
+                        마이 버추얼 만들기
+                    </Link>
+                </div>
+            </header>
 
             {!currentResult && (
-                <p className="virtual-gallery-empty" role="status">버추얼을 불러오는 중이에요.</p>
+                <p className="virtual-gallery-empty virtual-window" role="status">버추얼을 불러오는 중이에요.</p>
             )}
             {currentResult && !currentResult.rows && (
-                <div className="virtual-gallery-empty" role="status">
+                <div className="virtual-gallery-empty virtual-window" role="status">
                     <p>버추얼을 불러오지 못했어요.</p>
-                    <button type="button" onClick={() => setAttempt((value) => value + 1)}>
+                    <button className="virtual-action" type="button" onClick={() => setAttempt((value) => value + 1)}>
                         다시 시도
                     </button>
                 </div>
             )}
             {currentResult?.rows?.length === 0 && (
-                <p className="virtual-gallery-empty" role="status">
+                <p className="virtual-gallery-empty virtual-window" role="status">
                     {normalizedQuery || page > 1 ? '검색 결과가 없어요.' : '아직 공개된 버추얼이 없어요.'}
                 </p>
             )}
 
             {/* 카드에서 작품별 공개 상세 페이지로 이동 */}
-            <ul className="virtual-gallery-cards">
-                {works.map((work) => (
-                    <li key={work.id}>
-                        <Link to={`/virtual/${encodeURIComponent(work.id)}`}>
-                            <img src={work.poster} alt="" loading="lazy" decoding="async" />
-                            <strong>{work.title}</strong>
-                            <span>{work.artist_name}</span>
-                        </Link>
-                    </li>
-                ))}
-            </ul>
+            {works.length > 0 && (
+                <ul className="virtual-gallery-cards">
+                    {works.map((work) => (
+                        <li key={work.id}>
+                            <Link className="virtual-window" to={`/virtual/${encodeURIComponent(work.id)}`}>
+                                <div className="virtual-gallery-image">
+                                    <img src={work.poster} alt="" loading="lazy" decoding="async" />
+                                </div>
+                                <strong>{work.title}</strong>
+                                <span>{work.artist_name}</span>
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            )}
             {(page > 1 || hasNext) && (
                 <nav className="virtual-gallery-pagination" aria-label="갤러리 페이지">
-                    <button type="button" disabled={page <= 1} onClick={() => changePage(page - 1)}>
+                    <button className="virtual-action" type="button" disabled={page <= 1} onClick={() => changePage(page - 1)}>
                         이전
                     </button>
                     <span aria-current="page">{page} 페이지</span>
-                    <button type="button" disabled={!hasNext} onClick={() => changePage(page + 1)}>
+                    <button className="virtual-action" type="button" disabled={!hasNext} onClick={() => changePage(page + 1)}>
                         다음
                     </button>
                 </nav>

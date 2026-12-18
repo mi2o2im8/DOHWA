@@ -1,135 +1,74 @@
 .virtual-detail {
-    --detail-ink: #24212e;
-    --detail-muted: #625b6d;
-    --detail-line: #ddd6e6;
-    --detail-accent: #7940d5;
-    width: 100%;
-    max-width: 1056px;
-    min-width: 0;
-    margin-inline: auto;
-    padding: 24px clamp(16px, 4vw, 42px) 34px;
-    box-sizing: border-box;
-    text-align: left;
-    color: var(--detail-ink);
-    background: #fbf9fc;
-    color-scheme: light;
-    font: 15px/1.5 Galmuri11, 'Malgun Gothic', sans-serif;
+    display: flex;
+    flex-direction: column;
+    gap: var(--virtual-gap);
 }
 
-.virtual-detail a {
-    color: inherit;
-    text-decoration: none;
+.virtual-detail .virtual-detail-back {
+    display: flex;
+    width: fit-content;
+    max-width: var(--virtual-content-width);
+    margin-inline: calc((100% - var(--virtual-content-width)) / 2) auto;
 }
 
-.virtual-detail :is(a, button):focus-visible {
-    outline: 2px solid var(--detail-accent);
-    outline-offset: 4px;
-}
-
-.virtual-detail button {
-    font: inherit;
-    color: inherit;
-    cursor: pointer;
-}
-
-.virtual-detail-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 22px;
-    font-weight: 600;
-}
-
-.virtual-detail-back:hover {
-    text-decoration: underline;
-}
-
+/* ⭐ 프로토타입의 넓은 미리보기와 오른쪽 작품 정보 창 */
 .virtual-detail-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     align-items: start;
-    gap: clamp(18px, 3vw, 28px);
+    gap: var(--virtual-gap);
 }
 
 .virtual-detail-screen {
-    position: relative;
-    aspect-ratio: 384 / 510;
-    padding: 3px;
-    border: 1px solid #d5cfdf;
-    border-radius: 3px;
-    box-sizing: border-box;
-    background: #fff;
-    box-shadow: 0 3px 11px #29243717;
+    min-width: 0;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    padding: 8px;
+    border: var(--virtual-border);
+    border-radius: 10px;
+    background: var(--virtual-surface);
+    box-shadow: var(--virtual-shadow);
 }
 
 .virtual-detail-screen img {
     display: block;
     width: 100%;
     height: 100%;
+    border: 1px solid #9a90b8;
+    border-radius: 6px;
+    background: var(--virtual-media);
     object-fit: contain;
-    background: #fff;
 }
 
-.virtual-detail-side {
-    align-self: stretch;
-    min-width: 0;
-    padding-left: clamp(18px, 3vw, 28px);
-    border-left: 1px solid var(--detail-line);
+.virtual-detail-side .virtual-window-title {
+    font-size: 19px;
 }
 
-.virtual-detail #virtual-detail-title {
-    margin: 0 0 8px;
-    color: inherit;
-    font-size: 24px;
-    font-weight: 700;
-    line-height: 1.25;
-    letter-spacing: -.02em;
-    overflow-wrap: anywhere;
-}
-
-.virtual-detail h2 {
-    margin: 0 0 12px;
-    color: inherit;
-    font-size: 17px;
-    font-weight: 650;
-    line-height: 1.4;
-}
-
+/* 좋아요, 조회수 및 작가명 */
 .virtual-detail-stats {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 15px;
-    font-size: 14px;
-}
-
-.virtual-detail-like,
-.virtual-detail-views {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-}
-
-.virtual-detail .virtual-detail-like {
-    min-height: 36px;
-    padding: 0;
-    border: 0;
-    background: transparent;
+    gap: 8px 14px;
+    margin-top: var(--virtual-pad);
     font-size: 14px;
 }
 
 .virtual-detail-like span {
-    font-size: 22px;
+    font-size: 20px;
     line-height: 1;
 }
 
-.virtual-detail-like[aria-pressed="true"] {
-    color: var(--detail-accent);
+.virtual-detail-like[aria-pressed='true'] {
+    color: #6a347f;
+    background: #f4e6fb;
 }
 
 .virtual-detail-views {
-    padding-left: 15px;
-    border-left: 1px solid var(--detail-line);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--virtual-muted);
 }
 
 .virtual-detail-eye {
@@ -137,10 +76,10 @@
     place-items: center;
     width: 13px;
     height: 13px;
+    margin-inline: 2px 4px;
     border: 1px solid currentColor;
     border-radius: 73% 0;
     transform: rotate(45deg);
-    margin-inline: 2px 4px;
 }
 
 .virtual-detail-eye::after {
@@ -151,75 +90,59 @@
     border-radius: 50%;
 }
 
-.virtual-detail-artist {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    margin: 15px 0 0;
+.virtual-detail .virtual-detail-artist {
+    margin-top: var(--virtual-pad);
+    padding-top: 12px;
+    border-top: 1px dashed #aaa2c7;
     overflow-wrap: anywhere;
 }
 
-.virtual-detail-artist strong {
-    font-size: 16px;
+.virtual-detail-error button {
+    margin-top: 10px;
 }
 
-.virtual-detail-related {
-    border-top: 1px solid var(--detail-line);
-    margin-top: 30px;
-    padding-top: 12px;
+.virtual-detail-missing {
+    font-size: 17px;
+    overflow-wrap: anywhere;
 }
 
+/* 같은 작가의 공개 작품 */
 .virtual-detail-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 210px));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 172px), 1fr));
     gap: 12px;
+    padding-top: var(--virtual-pad);
 }
 
 .virtual-detail-cards a {
     display: grid;
-    grid-template-columns: 55% minmax(0, 1fr);
-    align-items: center;
-    min-height: 80px;
+    grid-template-rows: auto 1fr;
+    min-width: 0;
     overflow: hidden;
-    border: 1px solid #cbc4d5;
-    border-radius: 5px;
-    font-weight: 600;
+    border: 1px solid #9a90b8;
+    border-radius: 6px;
+    background: #fff;
 }
 
 .virtual-detail-cards a:hover {
-    border-color: var(--detail-accent);
+    border-color: var(--virtual-focus);
 }
 
 .virtual-detail-cards img {
     display: block;
     width: 100%;
-    height: 80px;
-    object-fit: cover;
-    object-position: center 25%;
+    aspect-ratio: 1.6;
+    background: var(--virtual-media);
+    object-fit: contain;
 }
 
 .virtual-detail-cards span {
     padding: 8px;
-    text-align: center;
     overflow-wrap: anywhere;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
     .virtual-detail-layout {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .virtual-detail-screen {
-        width: min(100%, 380px);
-        margin-inline: auto;
-    }
-
-    .virtual-detail-side {
-        padding-left: 0;
-        border-left: 0;
-    }
-
-    .virtual-detail-cards {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }

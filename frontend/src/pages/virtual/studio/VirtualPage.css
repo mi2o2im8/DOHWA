@@ -1,60 +1,158 @@
+/* 페이지 배경 및 공통 색상 */
 .dohwa-studio {
-    --studio-text: #483442;
-    --studio-muted: #765f6d;
-    --studio-line: #eddde6;
-    --studio-accent: #a03565;
-    background: #fff8fa;
+    /* ⭐ 작업방과 동일한 제목 바, 버튼과 격자 배경 */
+    --studio-text: #292649;
+    --studio-muted: #504b6a;
+    --studio-line: #9a90b8;
+    --studio-accent: #4925a2;
+    --studio-control: #666c9d;
+    --studio-control-ink: #42496f;
+    --studio-control-border: #737aa4;
+    --studio-primary: linear-gradient(#e4e7ff, #cfd6f4);
+    --studio-button-shadow: #d182aa;
+    --studio-title: linear-gradient(#cccfff, #ecf3ff);
+    --studio-button: linear-gradient(#fff, #ece8ff);
+    background:
+        linear-gradient(to bottom, #dd92bd36 1px, transparent 1px) 0 0 / 32px 32px,
+        linear-gradient(to right, #86ade448 1px, transparent 1px) 0 0 / 32px 32px,
+        #fff;
     color: var(--studio-text);
     min-height: calc(100vh - 72px);
-    padding: 24px clamp(12px, 2.5vw, 36px) 36px;
+    padding: 12px clamp(12px, 2.5vw, 36px) 36px;
+    font-family: Galmuri11, 'Malgun Gothic', sans-serif;
     font-size: 14px;
     text-align: left;
 }
-.dohwa-studio *, .dohwa-studio *::before, .dohwa-studio *::after { box-sizing: border-box; }
-.dohwa-studio-header, .dohwa-studio-grid { max-width: 1580px; margin-inline: auto; }
-.dohwa-studio-header { margin-bottom: 18px; }
-.dohwa-studio-header a { color: var(--studio-accent); }
-.dohwa-studio h1 { font-size: 25px; margin: 6px 0 0; }
-.dohwa-studio h2 { font-size: 17px; margin: 0 0 8px; }
-.dohwa-studio h3 { font-size: 15px; margin: 16px 0 8px; }
-.dohwa-studio p { color: var(--studio-muted); margin: 6px 0 12px; line-height: 1.5; }
+.dohwa-studio *, .dohwa-studio *::before, .dohwa-studio *::after {
+    box-sizing: border-box;
+}
+
+/* 상단 제목과 뒤로가기 */
+.dohwa-studio-header,
+.dohwa-studio-grid {
+    max-width: 1580px;
+    margin-inline: auto;
+}
+.dohwa-studio-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.dohwa-studio-back {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 32px;
+    min-height: 32px;
+    border: 1px solid var(--studio-text);
+    border-radius: 6px;
+    background: var(--studio-button);
+    color: inherit;
+    text-decoration: none;
+    font-weight: 700;
+    font-synthesis: weight;
+    box-shadow: 2px 3px #d182aa;
+}
+
+/* 제목과 안내 문구 */
+.dohwa-studio h1 {
+    font: 700 19px/1.4 Galmuri11, 'Malgun Gothic', sans-serif;
+    margin: 0;
+}
+.dohwa-studio h2 {
+    font-size: 17px;
+    font-weight: 700;
+    font-synthesis: weight;
+    margin: 0 0 8px;
+}
+.dohwa-studio h3 {
+    font-size: 15px;
+    margin: 16px 0 8px;
+}
+.dohwa-studio p {
+    color: var(--studio-muted);
+    margin: 6px 0 12px;
+    line-height: 1.5;
+}
+/* 3열 배치와 패널 제목 바 */
 .dohwa-studio-grid {
     display: grid;
     gap: 14px;
     align-items: stretch;
-    grid-template-columns: minmax(215px, 255px) minmax(0, 1fr) minmax(195px, 235px);
+    grid-template-columns: minmax(228px, 255px) minmax(0, 1fr) minmax(195px, 235px);
 }
 .dohwa-studio-panel {
     min-width: 0;
     padding: 16px;
     background: #fff;
-    border: 1px solid var(--studio-line);
-    border-radius: 15px;
+    border: 1px solid var(--studio-text);
+    border-radius: 10px;
+    box-shadow: 4px 5px #49396745;
 }
-.dohwa-studio button, .dohwa-studio input { font: inherit; }
+.dohwa-studio-panel > h2 {
+    margin: -16px -16px 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--studio-text);
+    border-radius: 9px 9px 0 0;
+    color: inherit;
+    background: var(--studio-title);
+    font-family: inherit;
+}
+
+/* 공통 버튼과 활성·비활성 상태 */
+.dohwa-studio button, .dohwa-studio input {
+    font: inherit;
+}
 .dohwa-studio button, .dohwa-studio-upload {
-    border: 1px solid var(--studio-line);
-    border-radius: 8px;
-    background: #fff;
+    border: 1px solid var(--studio-text);
+    border-radius: 6px;
+    background: var(--studio-button);
+    box-shadow: 2px 3px var(--studio-button-shadow);
     color: inherit;
     padding: 6px 9px;
     cursor: pointer;
 }
-.dohwa-studio button:disabled, .dohwa-studio fieldset:disabled { opacity: 0.55; cursor: default; }
-.dohwa-studio button[aria-pressed="true"], .dohwa-studio-upload {
+.dohwa-studio button:disabled, .dohwa-studio fieldset:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+.dohwa-studio button[aria-pressed="true"] {
     background: #ffe9f2;
     border-color: #db9db8;
     color: #85234e;
 }
+.dohwa-studio :is(button, input):focus-visible {
+    outline: 2px solid var(--studio-accent);
+    outline-offset: 2px;
+}
 .dohwa-studio .dohwa-studio-primary {
-    background: var(--studio-accent);
-    color: #fff;
-    border-color: var(--studio-accent);
+    /* ⭐ 등록과 이미지 확인 버튼의 보라색 단색을 도화의 창 색상에 맞춤 */
+    background: var(--studio-primary);
+    color: var(--studio-text);
+    border-color: var(--studio-control-border);
     font-weight: 700;
     padding: 9px 12px;
 }
-.dohwa-studio-upload { display: block; position: relative; text-align: center; font-weight: 700; }
-.dohwa-studio-upload:focus-within { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
+.dohwa-studio .dohwa-studio-primary:disabled {
+    opacity: 1;
+    color: #626880;
+    background: #f0f1f8;
+    border-color: #b7bad0;
+    box-shadow: none;
+}
+
+/* 이미지 선택 버튼과 파일 입력 */
+.dohwa-studio-upload {
+    display: block;
+    position: relative;
+    text-align: center;
+    font-weight: 700;
+    border-color: var(--studio-control-border);
+}
+.dohwa-studio-upload:focus-within {
+    outline: 2px solid var(--studio-accent);
+    outline-offset: 2px;
+}
 .dohwa-studio-upload input {
     position: absolute;
     inset: 0;
@@ -62,37 +160,140 @@
     opacity: 0;
     cursor: pointer;
 }
-.dohwa-studio-original {
+
+/* AI 자동 감지 안내와 재시도 */
+.dohwa-studio-detection {
+    margin-top: 12px;
+    font-size: 12px;
+}
+.dohwa-studio-detection h3 {
+    margin-top: 0;
+}
+.dohwa-studio-detection p {
+    margin: 4px 0 8px;
+}
+.dohwa-studio-detection .dohwa-studio-detection-status:empty {
+    display: none;
+}
+
+/* 레이어 그룹, 버튼과 감지 표시 */
+.dohwa-studio-group {
+    padding-block: 3px;
+}
+.dohwa-studio-group summary {
+    cursor: pointer;
+    padding: 4px 0;
+    font-weight: 700;
+}
+.dohwa-studio-layer-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+}
+.dohwa-studio-layer-grid button {
     display: grid;
     place-items: center;
-    height: 104px;
-    background: #fcf4f7;
-    border-radius: 8px;
-    color: var(--studio-muted);
-    margin-top: 9px;
+    min-width: 0;
+    padding: 4px 12px;
+    background: #fff;
+    box-shadow: none;
+    font-size: 12px;
+    text-align: center;
+    overflow-wrap: anywhere;
 }
-.dohwa-studio-original img { max-height: 104px; max-width: 100%; object-fit: contain; }
-.dohwa-studio-detection { font-size: 12px; }
-.dohwa-studio-detection:empty { display: none; }
-.dohwa-studio-group { padding-block: 3px; }
-.dohwa-studio-group summary { cursor: pointer; padding: 4px 0; font-weight: 700; }
-.dohwa-studio-group button {
+/* ⭐ 자동 감지된 레이어에만 빨간 점 표시 */
+.dohwa-studio-layer-grid button[data-detected] {
+    position: relative;
+}
+.dohwa-studio-layer-grid button[data-detected]::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #d12b40;
+    pointer-events: none;
+}
+.dohwa-studio-layer-grid button[aria-pressed="true"] {
+    background: #e9ddff;
+}
+.dohwa-studio-layer-grid button:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+}
+
+/* 브러시 도구와 편집 조절 슬라이더 */
+.dohwa-studio-buttons button[aria-pressed="false"] {
+    background: #fff;
+}
+.dohwa-studio small {
+    color: var(--studio-muted);
+    font-size: 11px;
+}
+.dohwa-studio fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+.dohwa-studio-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.dohwa-studio-buttons button {
+    font-size: 12px;
+}
+.dohwa-studio-range {
+    display: grid;
+    gap: 5px;
+    margin: 10px 0;
+}
+.dohwa-studio-range span {
     display: flex;
     justify-content: space-between;
-    width: calc(100% - 10px);
-    margin: 3px 0 3px 10px;
-    padding-block: 4px;
-    text-align: left;
+    gap: 8px;
 }
-.dohwa-studio small { color: var(--studio-muted); font-size: 11px; }
-.dohwa-studio fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.dohwa-studio-buttons { display: flex; flex-wrap: wrap; gap: 5px; }
-.dohwa-studio-buttons button { font-size: 12px; }
-.dohwa-studio-range { display: grid; gap: 5px; margin: 10px 0; }
-.dohwa-studio-range span { display: flex; justify-content: space-between; gap: 8px; }
-.dohwa-studio-range output { color: var(--studio-accent); white-space: nowrap; }
-.dohwa-studio-range input { width: 100%; margin: 0; accent-color: var(--studio-accent); }
-.dohwa-studio-canvases { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dohwa-studio-range output {
+    color: var(--studio-control-ink);
+    white-space: nowrap;
+}
+.dohwa-studio-range input {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--studio-control);
+    color-scheme: light;
+}
+/* ⭐ 바깥 창과 안쪽 여백 없이 두 편집창을 나란히 표시 */
+.dohwa-studio-workspace {
+    min-width: 0;
+    min-height: 0;
+}
+.dohwa-studio-workspace-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-bottom: 8px;
+}
+.dohwa-studio .dohwa-studio-workspace-heading h2 {
+    margin: 0;
+    color: inherit;
+    font-family: inherit;
+}
+.dohwa-studio .dohwa-studio-workspace-heading p {
+    margin: 0;
+    font-size: 12px;
+}
+
+/* 마스크 편집과 움직임 미리보기 */
+.dohwa-studio-canvases {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
 .dohwa-studio-canvases figure {
     margin: 0;
     min-width: 0;
@@ -108,7 +309,7 @@
     padding: 9px;
     min-height: 44px;
     font-weight: 700;
-    background: #fff6fa;
+    background: var(--studio-title);
 }
 .dohwa-studio-stage {
     display: grid;
@@ -128,15 +329,31 @@
     max-width: 100%;
     max-height: 100%;
 }
-.dohwa-studio-stage canvas[aria-label="마스크 편집"] { cursor: crosshair; touch-action: none; }
-.dohwa-studio-settings { display: flex; flex-direction: column; }
-.dohwa-studio-check { display: flex; align-items: center; gap: 6px; margin: 12px 0; }
-.dohwa-studio-check input { accent-color: var(--studio-accent); }
+.dohwa-studio-stage canvas[aria-label="마스크 편집"] {
+    cursor: crosshair;
+    touch-action: none;
+}
+
+/* 레이어 설정, 깜빡임 체크박스와 시선 조절 */
+.dohwa-studio-settings {
+    display: flex;
+    flex-direction: column;
+}
+.dohwa-studio-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 12px 0;
+}
+.dohwa-studio-check input {
+    accent-color: var(--studio-control);
+    color-scheme: light;
+}
 .dohwa-studio-gaze {
     position: relative;
     height: 76px;
     margin: 8px 5px;
-    background: #fff5fa;
+    background: #f4f5ff;
     border: 1px solid var(--studio-line);
     border-radius: 8px;
     touch-action: none;
@@ -147,10 +364,12 @@
     height: 9px;
     position: absolute;
     transform: translate(-50%, -50%);
-    background: var(--studio-accent);
+    background: var(--studio-control);
     border-radius: 50%;
     pointer-events: none;
 }
+
+/* 이미지 선택 확인 창 */
 .dohwa-studio-review {
     color: var(--studio-text);
     width: min(445px, calc(100vw - 28px));
@@ -158,29 +377,74 @@
     border: 1px solid var(--studio-line);
     border-radius: 15px;
 }
-.dohwa-studio-review::backdrop { background: #3c203a80; }
-.dohwa-studio-review img { display: block; margin: auto; max-width: 100%; max-height: 48vh; object-fit: contain; }
-.dohwa-studio-review .dohwa-studio-buttons { justify-content: flex-end; }
-@media (min-width: 1051px) {
-    .dohwa-studio-grid { height: clamp(570px, calc(100dvh - 185px), 810px); }
-    .dohwa-studio-grid > .dohwa-studio-panel { overflow: auto; }
-    .dohwa-studio-workspace { display: flex; flex-direction: column; }
-    .dohwa-studio-canvases { flex: 1; min-height: 0; }
-    .dohwa-studio-canvases figure { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-    .dohwa-studio-stage { min-height: 0; height: auto; }
+.dohwa-studio-review::backdrop {
+    background: #3c203a80;
 }
-@media (max-width: 1050px) {
-    .dohwa-studio-grid { grid-template-columns: minmax(180px, 225px) minmax(0, 1fr); }
-    .dohwa-studio-settings { grid-column: 2; }
+.dohwa-studio-review img {
+    display: block;
+    margin: auto;
+    max-width: 100%;
+    max-height: 48vh;
+    object-fit: contain;
 }
-@media (max-width: 680px) {
-    .dohwa-studio-grid { grid-template-columns: minmax(0, 1fr); }
-    .dohwa-studio-settings { grid-column: auto; }
-    .dohwa-studio-panel { padding: 10px; }
-    .dohwa-studio-stage { min-height: 230px; height: 48vw; }
+.dohwa-studio-review .dohwa-studio-buttons {
+    justify-content: flex-end;
 }
 
-/* ⭐ 마이캐릭터 등록 */
+/* 화면 너비별 편집 영역 */
+@media (min-width: 1051px) {
+    .dohwa-studio-grid {
+        height: clamp(570px, calc(100dvh - 185px), 810px);
+    }
+    .dohwa-studio-grid > .dohwa-studio-panel {
+        overflow: auto;
+    }
+    .dohwa-studio-workspace {
+        display: flex;
+        flex-direction: column;
+    }
+    .dohwa-studio-canvases {
+        flex: 1;
+        min-height: 0;
+    }
+    .dohwa-studio-canvases figure {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+    .dohwa-studio-stage {
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+        min-height: 0;
+        height: auto;
+    }
+}
+@media (max-width: 1050px) {
+    .dohwa-studio-grid {
+        grid-template-columns: minmax(180px, 225px) minmax(0, 1fr);
+    }
+    .dohwa-studio-settings {
+        grid-column: 2;
+    }
+}
+@media (max-width: 680px) {
+    .dohwa-studio-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .dohwa-studio-settings {
+        grid-column: auto;
+    }
+    .dohwa-studio-panel {
+        padding: 10px;
+    }
+    .dohwa-studio-panel > h2 {
+        margin: -10px -10px 8px;
+    }
+    .dohwa-studio-stage {
+        min-height: 230px;
+        height: 48vw;
+    }
+}
+
+/* ⭐ 마이캐릭터 등록과 저장 오류 */
 .dohwa-studio-registration {
     display: flex;
     flex-wrap: wrap;
@@ -193,4 +457,34 @@
 .dohwa-studio-registration p {
     margin: 0;
     color: #ab274f;
+}
+
+/* ⭐ 이전 제작 화면의 마크업에도 동일한 리깅 배치를 적용 */
+.dohwa-studio-workspace.dohwa-studio-panel {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: start;
+    align-items: baseline;
+    gap: 8px 12px;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+.dohwa-studio-workspace.dohwa-studio-panel > h2 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+.dohwa-studio-workspace.dohwa-studio-panel > p {
+    margin: 0;
+    font-size: 12px;
+    text-align: right;
+}
+.dohwa-studio-workspace.dohwa-studio-panel > .dohwa-studio-canvases {
+    grid-column: 1 / -1;
+    align-self: stretch;
 }

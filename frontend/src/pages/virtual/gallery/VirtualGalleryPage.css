@@ -1,154 +1,289 @@
-.virtual-gallery {
-    /* ⭐ 작가 찾기와 본문 폭 및 여백 맞춤 */
+/* ⭐ 가입 후 메인 홈의 격자, 제목 창, 버튼 색상 */
+:is(.virtual-gallery, .virtual-detail) {
+    --virtual-ink: #292649;
+    --virtual-muted: #504b6a;
+    --virtual-border: 2px solid var(--virtual-ink);
+    --virtual-gap: clamp(14px, 1.5vw, 24px);
+    --virtual-pad: 16px;
+    --virtual-content-width: min(1320px, 90vw, 100%);
+    --virtual-surface: rgb(255 255 255 / 92%);
+    --virtual-shadow: 4px 5px #49396745, inset 0 0 0 2px #fff;
+    --virtual-title: linear-gradient(#cccfff, #ecf3ff);
+    --virtual-media: linear-gradient(150deg, #f0efff, #fbf0f7);
+    --virtual-focus: #4925a2;
+
+    flex: 1;
     width: 100%;
-    margin-inline: auto;
-    padding: 40px clamp(12px, 2vw, 40px) 64px;
-    box-sizing: border-box;
-    background: #fbf9fc;
-    color: #24212e;
+    min-width: 0;
+    padding: clamp(16px, 2vw, 28px) 0 64px;
+    background:
+        linear-gradient(to bottom, #dd92bd36 1px, transparent 1px) 0 0 / 32px 32px,
+        linear-gradient(to right, #86ade448 1px, transparent 1px) 0 0 / 32px 32px,
+        #fff;
+    color: var(--virtual-ink);
+    color-scheme: light;
+    font: 15px/1.55 Galmuri11, 'Malgun Gothic', sans-serif;
     text-align: left;
-    font: 15px/1.5 Galmuri11, 'Malgun Gothic', sans-serif;
 }
 
-.virtual-gallery-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 20px;
+:is(.virtual-gallery, .virtual-detail),
+:is(.virtual-gallery, .virtual-detail) * {
+    box-sizing: border-box;
 }
 
-.virtual-gallery-heading h1 {
-    margin: 0;
-    color: inherit;
-    font-size: 24px;
-    font-weight: 700;
-    letter-spacing: -.02em;
+:is(.virtual-gallery, .virtual-detail) > * {
+    width: var(--virtual-content-width);
+    min-width: 0;
+    margin-inline: auto;
 }
 
-.virtual-gallery a {
+:is(.virtual-gallery, .virtual-detail) a {
     color: inherit;
     text-decoration: none;
 }
 
-.virtual-gallery-heading a {
-    padding: 7px 12px;
-    border: 1px solid #cbc4d5;
-    border-radius: 5px;
+:is(.virtual-gallery, .virtual-detail) :is(h1, h2, p) {
+    margin-block: 0;
+    color: inherit;
+    font-family: inherit;
+    letter-spacing: normal;
 }
 
-/* ⭐ 화면 너비에 따라 카드 열 수 조절 */
-.virtual-gallery-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.virtual-gallery-cards a {
-    display: grid;
-    overflow: hidden;
-    padding-bottom: 9px;
-    border: 1px solid #cbc4d5;
-    border-radius: 6px;
-}
-
-.virtual-gallery a:focus-visible,
-.virtual-gallery a:hover {
-    outline: 2px solid #7940d5;
+:is(.virtual-gallery, .virtual-detail) :is(a, button, input, select):focus-visible {
+    outline: 3px solid var(--virtual-focus);
     outline-offset: 2px;
 }
 
-.virtual-gallery-cards img {
-    width: 100%;
-    /* ⭐ 넓은 카드에서 썸네일 높이 축소 */
-    aspect-ratio: 3 / 2;
-    object-fit: contain;
-    margin-bottom: 7px;
-    background: #fff;
+:is(.virtual-gallery, .virtual-detail) .virtual-window {
+    min-width: 0;
+    padding: var(--virtual-pad);
+    border: var(--virtual-border);
+    border-radius: 10px;
+    background: var(--virtual-surface);
+    box-shadow: var(--virtual-shadow);
 }
 
-.virtual-gallery-cards :is(strong, span) {
-    padding-inline: 10px;
+:is(.virtual-gallery, .virtual-detail) .virtual-window-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    margin: calc(-1 * var(--virtual-pad)) calc(-1 * var(--virtual-pad)) 0;
+    padding: 7px 12px;
+    border-bottom: var(--virtual-border);
+    border-radius: 8px 8px 0 0;
+    background: var(--virtual-title);
+    box-shadow: inset 0 2px #f4ecff;
+    color: #251c43;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.4;
     overflow-wrap: anywhere;
 }
 
-.virtual-gallery-cards span {
-    color: #625b6d;
-    font-size: 14px;
+:is(.virtual-gallery, .virtual-detail) .virtual-window-title img {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    background: #ffcde1;
+    image-rendering: pixelated;
 }
 
-@media (max-width: 480px) {
-    .virtual-gallery-cards {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+:is(.virtual-gallery, .virtual-detail) .virtual-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 5px 12px;
+    border: var(--virtual-border);
+    border-radius: 6px;
+    background: linear-gradient(#fff, #ece8ff);
+    box-shadow: 2px 3px #d182aa, inset 0 1px #fff;
+    color: var(--virtual-ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+:is(.virtual-gallery, .virtual-detail) .virtual-action:hover:not(:disabled) {
+    filter: brightness(.96);
+}
+
+:is(.virtual-gallery, .virtual-detail) .virtual-action:disabled {
+    box-shadow: none;
+    color: var(--virtual-muted);
+    background: #f5f2fa;
+    cursor: default;
+}
+
+@media (max-width: 960px) {
+    :is(.virtual-gallery, .virtual-detail) {
+        --virtual-content-width: min(92vw, 100%);
     }
 }
 
-/* ⭐ 갤러리 검색 및 정렬 */
+/* 버추얼 갤러리 목록 */
+.virtual-gallery {
+    display: flex;
+    flex-direction: column;
+    gap: var(--virtual-gap);
+}
+
+/* 제목 창 안에서 검색과 정렬은 왼쪽, 제작 버튼은 오른쪽 */
+.virtual-gallery-heading h1::after {
+    content: '';
+    flex: 1;
+    height: 9px;
+    background: repeating-linear-gradient(#6e65a16b 0 1px, #fff8 1px 2px, transparent 2px 4px);
+}
+
+.virtual-gallery-toolbar,
 .virtual-gallery-filters {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
     gap: 12px;
-    margin-bottom: 20px;
+    min-width: 0;
+}
+
+.virtual-gallery-toolbar {
+    justify-content: space-between;
+    padding-top: var(--virtual-pad);
+}
+
+.virtual-gallery-filters {
+    flex: 1 1 340px;
 }
 
 .virtual-gallery-filters label {
     display: grid;
     gap: 4px;
+    min-width: 0;
+    color: var(--virtual-muted);
     font-size: 14px;
-    font-weight: 600;
 }
 
 .virtual-gallery-filters label:first-child {
-    flex: 1 1 200px;
-    max-width: 320px;
-    min-width: 0;
+    flex: 1 1 180px;
+    max-width: 340px;
 }
 
 .virtual-gallery-filters :is(input, select) {
+    width: 100%;
     min-width: 0;
-    min-height: 40px;
+    min-height: 44px;
     padding: 7px 10px;
-    border: 1px solid #cbc4d5;
-    border-radius: 5px;
+    border: 1px solid #9a90b8;
+    border-radius: 6px;
     background: #fff;
-    color: #24212e;
-    color-scheme: light;
+    color: var(--virtual-ink);
     font: inherit;
-    font-weight: 400;
 }
 
-.virtual-gallery-filters :is(input, select):focus-visible {
-    outline: 2px solid #7940d5;
-    outline-offset: 2px;
+/* ⭐ 작품 수와 관계없이 목록 카드와 미리보기에 같은 크기 적용 */
+.virtual-gallery-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--virtual-gap);
+    margin-block: 0;
+    padding: 0;
+    list-style: none;
 }
 
+.virtual-gallery-cards li {
+    min-width: 0;
+}
+
+.virtual-gallery-cards li a {
+    display: grid;
+    grid-template-rows: 1fr auto auto;
+    align-content: start;
+    gap: 4px;
+    height: 100%;
+    padding: 10px;
+}
+
+.virtual-gallery-image {
+    position: relative;
+    height: clamp(170px, 18vw, 230px);
+    margin-bottom: 4px;
+    overflow: hidden;
+    border: 1px solid #9a90b8;
+    border-radius: 6px;
+    background: var(--virtual-media);
+}
+
+.virtual-gallery-image img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.virtual-gallery-cards :is(strong, span) {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+}
+
+.virtual-gallery-cards strong {
+    font-size: 16px;
+}
+
+.virtual-gallery-cards span {
+    color: var(--virtual-muted);
+    font-size: 14px;
+}
+
+.virtual-gallery-cards a:hover {
+    border-color: var(--virtual-focus);
+}
+
+/* 로딩, 빈 목록, 재시도와 페이지 이동 */
 .virtual-gallery-empty {
-    padding: 18px 0;
-    color: #625b6d;
+    margin-block: 0;
+    color: var(--virtual-muted);
+}
+
+.virtual-gallery-empty button {
+    margin-top: 10px;
 }
 
 .virtual-gallery-pagination {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     align-items: center;
     gap: 12px;
-    margin-top: 24px;
 }
 
-.virtual-gallery :is(.virtual-gallery-pagination, .virtual-gallery-empty) button {
-    padding: 6px 12px;
-    border: 1px solid #cbc4d5;
-    border-radius: 5px;
-    background: #fff;
-    color: inherit;
-    font: inherit;
+@media (max-width: 900px) {
+    .virtual-gallery-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
-.virtual-gallery button:disabled {
-    opacity: .55;
+@media (max-width: 560px) {
+    .virtual-gallery-cards {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .virtual-gallery-toolbar > a {
+        width: 100%;
+    }
+
+    .virtual-gallery-filters label {
+        flex: 1 1 100%;
+        max-width: none;
+    }
+
+    .virtual-gallery-image {
+        height: 200px;
+    }
 }

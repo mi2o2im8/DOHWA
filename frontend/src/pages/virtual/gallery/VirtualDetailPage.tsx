@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { useSupabaseUser } from '../../../lib/useSupabaseUser'
 import { getPublicVirtual, visitPublicVirtual } from './publicVirtualService'
 import type { PublicVirtual } from './publicVirtualService'
+import './VirtualGalleryPage.css'
 import './VirtualDetailPage.css'
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
@@ -21,10 +22,10 @@ function VirtualDetail({ work, relatedWorks }: {
                     <img src={work.poster} alt={work.title} />
                 </section>
 
-                <div className="virtual-detail-side">
+                <div className="virtual-detail-side virtual-window">
                     {/* 작품 정보와 작가 프로필 */}
                     <section aria-labelledby="virtual-detail-title">
-                        <h1 id="virtual-detail-title">{work.title}</h1>
+                        <h1 className="virtual-window-title" id="virtual-detail-title">{work.title}</h1>
                         <VirtualStats key={user ?? 'guest'} work={work} userId={user} />
                         <div className="virtual-detail-artist">
                             <strong>{work.artist_name}</strong>
@@ -35,8 +36,8 @@ function VirtualDetail({ work, relatedWorks }: {
 
             {/* 작가의 다른 공개 작품 */}
             {relatedWorks.length > 0 && (
-                <section className="virtual-detail-related" aria-labelledby="virtual-detail-related-title">
-                    <h2 id="virtual-detail-related-title">이 작가의 다른 버추얼</h2>
+                <section className="virtual-detail-related virtual-window" aria-labelledby="virtual-detail-related-title">
+                    <h2 className="virtual-window-title" id="virtual-detail-related-title">이 작가의 다른 버추얼</h2>
                     <div className="virtual-detail-cards">
                         {relatedWorks.map((item) => (
                             <Link key={item.id} to={`/virtual/${item.id}`}>
@@ -89,12 +90,12 @@ function VirtualStats({ work, userId }: { work: PublicVirtual; userId: string | 
         <>
             <div className="virtual-detail-stats">
                 {userId === null ? (
-                    <Link className="virtual-detail-like" to="/login" aria-label={`${likeLabel}, 로그인하기`}>
+                    <Link className="virtual-detail-like virtual-action" to="/login" aria-label={`${likeLabel}, 로그인하기`}>
                         <span aria-hidden="true">♡</span>{likeLabel}
                     </Link>
                 ) : (
                     <button
-                        className="virtual-detail-like"
+                        className="virtual-detail-like virtual-action"
                         type="button"
                         aria-pressed={activity?.liked ?? false}
                         disabled={!activity || saving}
@@ -142,14 +143,14 @@ function VirtualDetailResult({ virtualId }: { virtualId: string | undefined }) {
     return (
         <main className="virtual-detail">
             {/* 공통 헤더 아래 갤러리로 돌아가는 링크 */}
-            <Link className="virtual-detail-back" to="/virtual">
+            <Link className="virtual-detail-back virtual-action" to="/virtual">
                 <span aria-hidden="true">←</span> 버추얼 갤러리
             </Link>
-            {result === undefined && <p role="status">버추얼을 불러오는 중이에요.</p>}
+            {result === undefined && <p className="virtual-window" role="status">버추얼을 불러오는 중이에요.</p>}
             {result === null && (
-                <div role="status">
+                <div className="virtual-detail-error virtual-window" role="status">
                     <p>버추얼을 불러오지 못했어요.</p>
-                    <button type="button" onClick={() => {
+                    <button className="virtual-action" type="button" onClick={() => {
                         setResult(undefined)
                         setAttempt((value) => value + 1)
                     }}>
@@ -160,7 +161,7 @@ function VirtualDetailResult({ virtualId }: { virtualId: string | undefined }) {
             {result && (result.work ? (
                 <VirtualDetail work={result.work} relatedWorks={result.relatedWorks} />
             ) : (
-                <h1 id="virtual-detail-title">공개된 버추얼 작품을 찾을 수 없어요.</h1>
+                <h1 className="virtual-window virtual-detail-missing" id="virtual-detail-title">공개된 버추얼 작품을 찾을 수 없어요.</h1>
             ))}
         </main>
     )
