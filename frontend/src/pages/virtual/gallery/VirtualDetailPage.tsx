@@ -1,142 +1,35 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import {
-    findPublicVirtual,
-    listRelatedVirtuals,
-} from './publicVirtualSamples'
-import type { PublicVirtual } from './publicVirtualSamples'
+import { useSupabaseUser } from '../../../lib/useSupabaseUser'
+import { getPublicVirtual, visitPublicVirtual } from './publicVirtualService'
+import type { PublicVirtual } from './publicVirtualService'
 import './VirtualDetailPage.css'
 
 const numberFormat = new Intl.NumberFormat('ko-KR')
 
-function VirtualDetail({ work }: { work: PublicVirtual }) {
-    const video = useRef<HTMLVideoElement>(null)
-    const [playing, setPlaying] = useState(false)
-    const [videoError, setVideoError] = useState(false)
-    const [liked, setLiked] = useState(false)
-    const [previewId, setPreviewId] = useState(work.previews[1]?.id ?? work.previews[0]?.id)
-    const preview = work.previews.find((item) => item.id === previewId)
-    const relatedWorks = listRelatedVirtuals(work)
-
-    async function togglePlayback() {
-        const player = video.current
-        if (!player) return
-
-        if (!player.paused) {
-            player.pause()
-            return
-        }
-
-        try {
-            await player.play()
-        } catch {
-            setPlaying(false)
-        }
-    }
+function VirtualDetail({ work, relatedWorks }: {
+    work: PublicVirtual
+    relatedWorks: PublicVirtual[]
+}) {
+    const user = useSupabaseUser()
 
     return (
         <>
             <div className="virtual-detail-layout">
-                {/* 작가가 공개한 버추얼 영상 */}
-                <section className="virtual-detail-screen" aria-label="버추얼 재생 화면">
-                    <video
-                        ref={video}
-                        src={work.videoUrl}
-                        poster={work.posterUrl}
-                        autoPlay
-                        muted
-                        loop
-                        playsInline
-                        disablePictureInPicture
-                        disableRemotePlayback
-                        onContextMenu={(event) => event.preventDefault()}
-                        onPlaying={() => setPlaying(true)}
-                        onPause={() => setPlaying(false)}
-                        onError={() => {
-                            setVideoError(true)
-                            setPlaying(false)
-                        }}
-                    />
-                    {videoError ? (
-                        <p className="virtual-detail-video-error" role="status">
-                            재생 영상을 불러올 수 없어요.
-                        </p>
-                    ) : (
-                        <button
-                            className="virtual-detail-play"
-                            type="button"
-                            onClick={togglePlayback}
-                            aria-label={playing ? '일시정지' : '재생'}
-                        >
-                            <span aria-hidden="true">
-                                <span
-                                    className={playing ? 'virtual-detail-pause-icon' : 'virtual-detail-play-icon'}
-                                />
-                            </span>
-                        </button>
-                    )}
+                {/* ⭐ 공개할 때 복사한 렌더링 이미지 표시 */}
+                <section className="virtual-detail-screen" aria-label="버추얼 대표 이미지">
+                    <img src={work.poster} alt={work.title} />
                 </section>
 
                 <div className="virtual-detail-side">
                     {/* 작품 정보와 작가 프로필 */}
                     <section aria-labelledby="virtual-detail-title">
                         <h1 id="virtual-detail-title">{work.title}</h1>
-                        <div className="virtual-detail-stats">
-                            {/* 샘플 좋아요 상태. 실제 연결 시 작품별 사용자 좋아요 API 사용 */}
-                            <button
-                                className="virtual-detail-like"
-                                type="button"
-                                aria-pressed={liked}
-                                onClick={() => setLiked((previous) => !previous)}
-                            >
-                                <span aria-hidden="true">{liked ? '♥' : '♡'}</span>
-                                좋아요 {numberFormat.format(work.likeCount + Number(liked))}
-                            </button>
-                            <span className="virtual-detail-views">
-                                <span className="virtual-detail-eye" aria-hidden="true" />
-                                조회수 {numberFormat.format(work.viewCount)}
-                            </span>
-                        </div>
+                        <VirtualStats key={user ?? 'guest'} work={work} userId={user} />
                         <div className="virtual-detail-artist">
-                            <img src={work.artist.avatarUrl} alt="" />
-                            <div>
-                                <strong>{work.artist.name}</strong>
-                                <p>{work.artist.bio}</p>
-                            </div>
+                            <strong>{work.artist_name}</strong>
                         </div>
                     </section>
-
-                    {/* 썸네일 선택과 인라인 미리보기 */}
-                    {preview && (
-                        <section
-                            className="virtual-detail-previews"
-                            aria-labelledby="virtual-detail-preview-title"
-                        >
-                            <h2 id="virtual-detail-preview-title">작가가 올린 미리보기</h2>
-                            <div className="virtual-detail-thumbs">
-                                {work.previews.map((item) => (
-                                    <button
-                                        key={item.id}
-                                        type="button"
-                                        aria-label={item.kind === 'gif' ? `${item.label} GIF` : item.label}
-                                        aria-controls="virtual-detail-selected"
-                                        aria-pressed={item.id === preview.id}
-                                        onClick={() => setPreviewId(item.id)}
-                                    >
-                                        <img src={item.thumbnailUrl} alt="" />
-                                        {item.kind === 'gif' && <span aria-hidden="true">GIF</span>}
-                                    </button>
-                                ))}
-                            </div>
-                            <div
-                                id="virtual-detail-selected"
-                                className="virtual-detail-preview"
-                                aria-live="polite"
-                            >
-                                <img key={preview.id} src={preview.mediaUrl} alt={preview.label} />
-                            </div>
-                        </section>
-                    )}
                 </div>
             </div>
 
@@ -146,8 +39,8 @@ function VirtualDetail({ work }: { work: PublicVirtual }) {
                     <h2 id="virtual-detail-related-title">이 작가의 다른 버추얼</h2>
                     <div className="virtual-detail-cards">
                         {relatedWorks.map((item) => (
-                            <Link key={item.id} to={`/virtual/${encodeURIComponent(item.id)}`}>
-                                <img src={item.posterUrl} alt="" loading="lazy" />
+                            <Link key={item.id} to={`/virtual/${item.id}`}>
+                                <img src={item.poster} alt="" loading="lazy" />
                                 <span>{item.title}</span>
                             </Link>
                         ))}
@@ -158,13 +51,93 @@ function VirtualDetail({ work }: { work: PublicVirtual }) {
     )
 }
 
+function VirtualStats({ work, userId }: { work: PublicVirtual; userId: string | null | undefined }) {
+    const [activity, setActivity] = useState<Awaited<ReturnType<typeof visitPublicVirtual>>>()
+    const [saving, setSaving] = useState(false)
+    const [error, setError] = useState('')
+
+    // ⭐ 로그인한 계정의 조회와 좋아요를 서버에서 집계합니다.
+    useEffect(() => {
+        if (!userId) return
+        const controller = new AbortController()
+        void visitPublicVirtual(work.id, undefined, controller.signal).then(
+            (data) => {
+                if (!controller.signal.aborted) setActivity(data)
+            },
+            () => {
+                if (!controller.signal.aborted) setError('좋아요 정보를 불러오지 못했어요.')
+            },
+        )
+        return () => controller.abort()
+    }, [userId, work.id])
+
+    async function toggleLike() {
+        if (!activity || saving) return
+        setSaving(true)
+        setError('')
+        try {
+            setActivity(await visitPublicVirtual(work.id, !activity.liked))
+        } catch {
+            setError('좋아요를 저장하지 못했어요. 다시 시도해 주세요.')
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    const likeLabel = `좋아요 ${numberFormat.format(activity?.like_count ?? work.like_count)}`
+    return (
+        <>
+            <div className="virtual-detail-stats">
+                {userId === null ? (
+                    <Link className="virtual-detail-like" to="/login" aria-label={`${likeLabel}, 로그인하기`}>
+                        <span aria-hidden="true">♡</span>{likeLabel}
+                    </Link>
+                ) : (
+                    <button
+                        className="virtual-detail-like"
+                        type="button"
+                        aria-pressed={activity?.liked ?? false}
+                        disabled={!activity || saving}
+                        onClick={toggleLike}
+                    >
+                        <span aria-hidden="true">{activity?.liked ? '♥' : '♡'}</span>{likeLabel}
+                    </button>
+                )}
+                <span className="virtual-detail-views">
+                    <span className="virtual-detail-eye" aria-hidden="true" />
+                    조회수 {numberFormat.format(activity?.view_count ?? work.view_count)}
+                </span>
+            </div>
+            {error && <p role="status">{error}</p>}
+        </>
+    )
+}
+
 export default function VirtualDetailPage() {
     const { virtualId } = useParams()
-    const work = findPublicVirtual(virtualId)
+    return <VirtualDetailResult key={virtualId} virtualId={virtualId} />
+}
+
+function VirtualDetailResult({ virtualId }: { virtualId: string | undefined }) {
+    const [result, setResult] = useState<Awaited<ReturnType<typeof getPublicVirtual>> | null>()
+    const [attempt, setAttempt] = useState(0)
 
     useEffect(() => {
         window.scrollTo(0, 0)
-    }, [virtualId])
+    }, [])
+
+    useEffect(() => {
+        const controller = new AbortController()
+        void getPublicVirtual(virtualId, controller.signal).then(
+            (data) => {
+                if (!controller.signal.aborted) setResult(data)
+            },
+            () => {
+                if (!controller.signal.aborted) setResult(null)
+            },
+        )
+        return () => controller.abort()
+    }, [virtualId, attempt])
 
     return (
         <main className="virtual-detail">
@@ -172,11 +145,23 @@ export default function VirtualDetailPage() {
             <Link className="virtual-detail-back" to="/virtual">
                 <span aria-hidden="true">←</span> 버추얼 갤러리
             </Link>
-            {work ? (
-                <VirtualDetail key={work.id} work={work} />
+            {result === undefined && <p role="status">버추얼을 불러오는 중이에요.</p>}
+            {result === null && (
+                <div role="status">
+                    <p>버추얼을 불러오지 못했어요.</p>
+                    <button type="button" onClick={() => {
+                        setResult(undefined)
+                        setAttempt((value) => value + 1)
+                    }}>
+                        다시 시도
+                    </button>
+                </div>
+            )}
+            {result && (result.work ? (
+                <VirtualDetail work={result.work} relatedWorks={result.relatedWorks} />
             ) : (
                 <h1 id="virtual-detail-title">공개된 버추얼 작품을 찾을 수 없어요.</h1>
-            )}
+            ))}
         </main>
     )
 }

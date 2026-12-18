@@ -499,7 +499,9 @@ function ProfileSettings({ userId, email, emailConfirmed }: {
             <section className="mypage-panel" aria-label={activeTab.label}>
                 {publicTab && <p className="mypage-empty">{publicTab.empty}</p>}
                 {/* ⭐ 본인 마이캐릭터 목록과 움직임 미리보기 */}
-                {activeTab.key === 'character' && <MyCharactersPanel />}
+                {activeTab.key === 'character' && (
+                    <MyCharactersPanel key={userId} artistName={profile?.nickname ?? ''} />
+                )}
                 {/* ⭐ 기존 계정 설정 탭에 계정 관리 기능 연결 */}
                 {activeTab.key === 'settings' && (
                     <AccountSettingsPanel email={email} emailConfirmed={emailConfirmed} />

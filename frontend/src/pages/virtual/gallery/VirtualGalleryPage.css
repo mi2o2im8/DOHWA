@@ -7,7 +7,7 @@
     background: #fbf9fc;
     color: #24212e;
     text-align: left;
-    font: 15px/1.5 system-ui, sans-serif;
+    font: 15px/1.5 Galmuri11, 'Malgun Gothic', sans-serif;
 }
 
 .virtual-gallery-heading {
@@ -66,14 +66,14 @@
     width: 100%;
     /* ⭐ 넓은 카드에서 썸네일 높이 축소 */
     aspect-ratio: 3 / 2;
-    object-fit: cover;
-    object-position: center 22%;
+    object-fit: contain;
     margin-bottom: 7px;
     background: #fff;
 }
 
 .virtual-gallery-cards :is(strong, span) {
     padding-inline: 10px;
+    overflow-wrap: anywhere;
 }
 
 .virtual-gallery-cards span {
@@ -130,4 +130,25 @@
 .virtual-gallery-empty {
     padding: 18px 0;
     color: #625b6d;
+}
+
+.virtual-gallery-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.virtual-gallery :is(.virtual-gallery-pagination, .virtual-gallery-empty) button {
+    padding: 6px 12px;
+    border: 1px solid #cbc4d5;
+    border-radius: 5px;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+}
+
+.virtual-gallery button:disabled {
+    opacity: .55;
 }

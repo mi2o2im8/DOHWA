@@ -419,3 +419,28 @@
     justify-content: flex-end;
     margin-top: 12px;
 }
+
+/* ⭐ 마이버추얼 공개 정보 입력 */
+.dohwa-my-character-viewer .dohwa-virtual-publication-form {
+    display: grid;
+    gap: 12px;
+    text-align: left;
+}
+
+.dohwa-virtual-publication-form :is(h2, p) {
+    margin: 0;
+}
+
+.dohwa-virtual-publication-form label {
+    display: grid;
+    gap: 4px;
+}
+
+.dohwa-virtual-publication-form input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px;
+    border: 1px solid #cbc4d5;
+    border-radius: 5px;
+    font: inherit;
+}
