@@ -1,7 +1,7 @@
 // 붓씬 페이지
 import { useEffect, useRef, useState } from 'react'
 import type { UIEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import './ClipsPage.css'
 
 // 추후 DB에서 받을 붓씬 데이터 구조
@@ -360,6 +360,21 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
 // 붓씬 목록 페이지
 function ClipsPage() {
     const upload = useRef<HTMLDialogElement>(null)
+    const [params, setParams] = useSearchParams()
+    const shouldOpenUpload = params.get('view') === 'upload'
+
+    // ⭐ 마이페이지의 붓씬 등록 버튼에서 기존 등록 창을 바로 엽니다.
+    useEffect(() => {
+        const dialog = upload.current
+        if (shouldOpenUpload && dialog && !dialog.open) dialog.showModal()
+    }, [shouldOpenUpload])
+
+    function clearUploadView() {
+        if (!shouldOpenUpload) return
+        const next = new URLSearchParams(params)
+        next.delete('view')
+        setParams(next, { replace: true })
+    }
     const [activeIndex, setActiveIndex] = useState(0)
     const [height, setHeight] = useState<number>()
 
@@ -400,7 +415,7 @@ function ClipsPage() {
             </div>
 
             {/* 실제 업로드 연결 전 안내 창 */}
-            <dialog ref={upload} className="butsin-modal">
+            <dialog ref={upload} className="butsin-modal" onClose={clearUploadView}>
                 <h2>붓씬 올리기</h2>
                 <p>영상 등록 기능은 준비 중이에요.</p>
                 <button type="button" onClick={() => upload.current?.close()}>

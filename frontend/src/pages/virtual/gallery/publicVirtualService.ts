@@ -76,11 +76,19 @@ export async function listMyVirtualPublications() {
     return data as MyVirtualPublication[]
 }
 
-export async function publishVirtual(id: string, title: string, artistName: string) {
-    const { error } = await supabase.rpc('virtual_publish', {
+// ⭐ 렌더링한 프레임은 상세 요청에서만 가져옵니다.
+export async function getPublicMotion(id: string, signal: AbortSignal) {
+    const { data, error } = await supabase.rpc('virtual_public_motion', { p_id: id }).abortSignal(signal)
+    if (error || typeof data !== 'string' || !data.startsWith('data:image/webp;base64,')) return undefined
+    return data
+}
+
+export async function publishVirtual(id: string, title: string, artistName: string, motionSheet: string) {
+    const { error } = await supabase.rpc('virtual_publish_motion', {
         p_id: id,
         p_title: title,
         p_artist_name: artistName,
+        p_motion_sheet: motionSheet,
     })
     if (error) throw error
 }

@@ -1,54 +1,98 @@
-/* ⭐ 내 작가 프로필과 공개 미리보기 공통 스타일 */
+/* ⭐ 프로토타입의 격자 배경과 프로필·탭 배치 */
 .mypage {
+    --mypage-ink: #292649;
+    --mypage-border: 1px solid var(--mypage-ink);
+    --mypage-bar: linear-gradient(#cccfff, #ecf3ff);
+    --mypage-shadow: 4px 5px #49396745, inset 0 0 0 2px #fff;
     flex: 1;
-    padding: clamp(24px, 5vw, 54px);
-    background: #fffaf7;
-    color: #442a26;
+    padding: clamp(18px, 3vw, 40px) max(16px, calc((100% - 1240px) / 2)) 64px;
+    background:
+        linear-gradient(to bottom, #dd92bd36 1px, transparent 1px) 0 0 / 32px 32px,
+        linear-gradient(to right, #86ade448 1px, transparent 1px) 0 0 / 32px 32px,
+        #fff;
+    color: var(--mypage-ink);
+    font: 15px/1.55 Galmuri11, 'Malgun Gothic', sans-serif;
     text-align: left;
 }
 
+/* 페이지 제목 크기 */
 .mypage h1 {
-    margin: 0 0 24px;
+    margin: 0 0 16px;
     color: inherit;
-    font-size: clamp(24px, 4vw, 36px);
-    font-weight: 750;
-    line-height: 1.25;
+    font: 700 22px/1.3 Galmuri11, 'Malgun Gothic', sans-serif;
 }
 
+/* 프로필과 편집 창의 소제목 */
 .mypage h2 {
     color: inherit;
-    font-size: 21px;
+    font-size: 17px;
     font-weight: 700;
 }
 
-.mypage-profile,
-.mypage-panel {
-    border: 1px solid #efd3d5;
-    border-radius: 16px;
-    padding: clamp(16px, 3vw, 30px);
-    background: #fff;
-}
-
-.mypage-profile {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+/* 왼쪽 프로필과 오른쪽 메뉴의 그리드 */
+.mypage-layout {
+    display: grid;
+    grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
+    align-items: start;
     gap: 16px;
 }
 
+/* 오른쪽 패널이 좁은 창 너비에 맞춰 줄어들도록 설정 */
+.mypage-content {
+    min-width: 0;
+}
+
+/* 메인 홈을 참고한 패널 테두리와 그림자 */
+.mypage-profile,
+.mypage-panel,
+/* 상단 탭 버튼의 간격과 줄바꿈 */
+.mypage-tabs {
+    min-width: 0;
+    padding: 14px 16px;
+    border: var(--mypage-border);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: var(--mypage-shadow);
+}
+
+/* ⭐ 저장한 프로필 사진, 닉네임, 소개와 관리 버튼 */
+.mypage-profile {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    text-align: center;
+}
+
+/* ⭐ 메인 홈 제목 바 색을 적용한 닉네임과 중앙 정렬 */
+.mypage .mypage-profile-title {
+    align-self: stretch;
+    justify-self: stretch;
+    margin: -14px -16px 0;
+    padding: 7px 12px;
+    border-bottom: var(--mypage-border);
+    border-radius: 7px 7px 0 0;
+    background: var(--mypage-bar);
+    box-shadow: inset 0 2px #f4ecff;
+    color: #251c43;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+/* 프로필 사진 원형 영역 */
 .mypage-avatar {
     display: grid;
-    width: clamp(58px, 10vw, 108px);
+    width: 88px;
     aspect-ratio: 1;
     place-items: center;
     overflow: hidden;
     border-radius: 50%;
-    background: #fbe1e4;
-    color: #85414d;
+    background: #eee8ff;
+    color: #514480;
     font-size: 28px;
     font-weight: 700;
 }
 
+/* 저장된 사진으로 원형 영역 채우기 */
 .mypage-avatar img {
     display: block;
     width: 100%;
@@ -56,48 +100,58 @@
     object-fit: cover;
 }
 
+/* 닉네임과 소개의 줄바꿈 */
 .mypage-identity {
-    flex: 1 1 150px;
+    min-width: 0;
     overflow-wrap: anywhere;
 }
 
-.mypage-identity p,
-.mypage-panel p {
-    color: #715652;
-    font-size: 15px;
+.mypage-identity :is(h2, p) {
+    margin: 0;
 }
 
+/* 등록 폼에서 관리 버튼 가로 배치 */
 .mypage-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
 }
 
-.mypage-action {
-    display: inline-block;
-    padding: 10px 15px;
-    border: 1px solid #a74758;
-    border-radius: 8px;
-    color: #a13e50;
-    background: #fff;
+/* 왼쪽 프로필에서 관리 버튼 세로 배치 */
+.mypage-profile .mypage-actions {
+    display: grid;
+    width: 100%;
+}
+
+/* 프로필 관리와 탭 버튼에 메인 홈의 배경과 핑크 그림자 적용 */
+.mypage-action,
+.mypage-tabs button {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 5px 10px;
+    border: var(--mypage-border);
+    border-radius: 5px;
+    color: var(--mypage-ink);
+    background: linear-gradient(#fff, #ece8ff);
+    box-shadow: 2px 3px #d182aa, inset 0 1px #fff;
     font: inherit;
-    font-size: 15px;
-    font-weight: 650;
+    font-size: 13px;
+    font-weight: 700;
     text-decoration: none;
     cursor: pointer;
 }
 
-.mypage-action:hover {
-    background: #fff0f2;
+.mypage-action:hover,
+.mypage-tabs button:hover {
+    background: #eee8ff;
 }
 
 .mypage-action-primary {
-    color: #fff;
-    background: #a74758;
-}
-
-.mypage-action-primary:hover {
-    background: #8c3847;
+    background: var(--mypage-bar);
 }
 
 .mypage-action:disabled {
@@ -107,52 +161,142 @@
 
 .mypage-tabs {
     display: flex;
-    gap: 6px 20px;
     flex-wrap: wrap;
-    margin: 18px 0 22px;
-    border-bottom: 1px solid #efd3d5;
+    gap: 8px;
+    margin-bottom: 14px;
 }
 
-.mypage-tabs button {
-    padding: 10px 6px;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-size: 15px;
-    cursor: pointer;
-}
-
+/* 현재 열린 탭의 배경과 글씨 */
 .mypage-tabs button[aria-current] {
-    border-bottom-color: #a74758;
-    color: #a13e50;
-    font-weight: 700;
+    background: #514480;
+    color: #fff;
+    box-shadow: inset 1px 2px #30274980;
+}
+
+/* ⭐ 탭 버튼의 잠금과 패널 우측 상단의 공개 전환 */
+.mypage-panel {
+    min-height: 160px;
+}
+
+/* ⭐ 같은 줄 왼쪽에 만들기, 오른쪽에 공개 설정 배치 */
+.mypage-panel-visibility {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+/* 만들기 버튼은 패널 왼쪽에 고정 */
+.mypage-character-create {
+    margin-inline-end: auto;
+}
+
+/* 항상 비공개인 계정 설정의 상태 표시 */
+.mypage-panel-visibility > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #504b6a;
+}
+
+/* 잠금 아이콘의 공통 크기 */
+.mypage-lock {
+    width: 14px;
+    height: 14px;
+    object-fit: contain;
+}
+
+/* 선택된 탭의 잠금 아이콘 대비 */
+.mypage-tabs button[aria-current] .mypage-lock {
+    filter: brightness(0) invert(1);
+}
+
+/* 작가 등록 폼 */
+.mypage-registration {
+    display: grid;
+    gap: 14px;
+    max-width: 620px;
+    margin-inline: auto;
+}
+
+.mypage-registration > a {
+    justify-self: start;
+}
+
+/* 작가명과 소개 입력란의 간격 */
+.mypage-registration-fields,
+.mypage-registration-fields > label {
+    display: grid;
+    gap: 8px;
+}
+
+.mypage-registration-fields {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    gap: 14px;
+}
+
+.mypage-registration-fields :is(input:not([type=checkbox]), textarea) {
+    padding: 8px;
+    border: var(--mypage-border);
+    border-radius: 4px;
+    font: inherit;
+}
+
+/* 작가 분류 선택 항목 줄바꿈 */
+.mypage-registration-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    border: var(--mypage-border);
+}
+
+/* 모바일에서 프로필 아래에 탭 배치 */
+@media (max-width: 760px) {
+    .mypage-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /* ⭐ 사진 편집과 연락 정보를 담는 프로필 수정 창 */
 .mypage-dialog {
-    --profile-ink: #442a26;
-    --profile-muted: #795e56;
-    --profile-border: #e7d1ca;
-    --profile-accent: #a45158;
+    --profile-ink: #292649;
+    --profile-muted: #504b6a;
+    --profile-border: #ddd4ef;
+    --profile-accent: #514480;
     box-sizing: border-box;
-    width: min(920px, calc(100% - 24px));
+    width: min(650px, calc(100% - 24px));
     max-height: calc(100dvh - 24px);
-    padding: clamp(16px, 4vw, 32px);
-    border: 1px solid #efd3d5;
-    border-radius: 16px;
-    background: #fffcfb;
+    padding: 0;
+    border: var(--mypage-border);
+    border-radius: 8px;
+    background: #faf8ff;
     color: var(--profile-ink);
     color-scheme: light;
 }
 
 .mypage-dialog::backdrop {
-    background: #43251e65;
+    background: #29264965;
 }
 
 .mypage-dialog h2 {
-    margin: 0 0 20px;
+    margin: 0;
+}
+
+/* 프로필 수정 창의 보라색 제목 바 */
+.mypage-dialog > h2 {
+    padding: 8px 14px;
+    border-bottom: var(--mypage-border);
+    background: var(--mypage-bar);
+}
+
+/* 제목 바 아래 편집 폼의 안쪽 여백 */
+.mypage-dialog > form {
+    padding: 16px;
 }
 
 .dohwa-profile-fields {
@@ -362,38 +506,110 @@
     }
 }
 
-/* ⭐ 마이캐릭터 목록과 움직임 미리보기 */
+/* ⭐ 마이캐릭터 카드 열과 일정한 간격 */
 .dohwa-my-characters {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+    align-items: start;
+    gap: 14px;
     margin: 16px 0 0;
     padding: 0;
     list-style: none;
 }
 
-.dohwa-my-characters li {
+/* 카드 안의 표지, 기본 도구, 갤러리 관리 구역 */
+.dohwa-my-character-card {
     display: grid;
-    align-content: start;
-    justify-items: start;
-    gap: 8px;
+    gap: 10px;
+    min-width: 0;
+    padding: 10px;
+    border: var(--mypage-border);
+    border-radius: 8px;
+    background: #fff;
 }
 
-.dohwa-my-characters img,
-.dohwa-my-characters canvas {
+/* 기존 그림을 자르지 않고 썸네일 높이 통일 */
+.dohwa-my-character-cover {
+    display: grid;
+    place-items: center;
+    height: 148px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: #f7f5ff;
+}
+
+/* 캐릭터 원본 비율을 유지하는 이미지 맞춤 */
+.dohwa-my-character-cover img {
     display: block;
-    max-width: 100%;
-    max-height: 240px;
+    width: 100%;
+    height: 148px;
     object-fit: contain;
 }
 
-/* ⭐ 마이캐릭터 수정 및 확대 미리보기 */
-.dohwa-my-character-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+/* 캐릭터 제목과 등록일의 간격 */
+.dohwa-my-character-info {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
 }
 
+/* 긴 작품 이름은 카드 안에서 한 줄로 표시 */
+.mypage .dohwa-my-character-info h2 {
+    overflow: hidden;
+    margin: 0;
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 등록일의 보조 글자색과 크기 */
+.dohwa-my-character-info time {
+    color: #504b6a;
+    font-size: 12px;
+}
+
+/* 모든 카드에서 움직임 보기와 수정 버튼을 같은 위치에 배치 */
+.dohwa-my-character-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+
+/* 좁은 카드에서도 기본 버튼 두 개를 나란히 배치 */
+.dohwa-my-character-card .mypage-action {
+    padding-inline: 4px;
+    font-size: 12px;
+    text-align: center;
+}
+
+/* 공개 상태와 갤러리 관리 열기 */
+.dohwa-my-character-gallery {
+    border-top: 1px solid #ddd4ef;
+    padding-top: 6px;
+}
+
+/* 접힌 갤러리 관리의 클릭 영역 */
+.dohwa-my-character-gallery summary {
+    padding: 6px 2px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+/* 공개 상태를 갤러리 관리 오른쪽에 표시 */
+.dohwa-my-character-gallery summary span {
+    float: right;
+    color: #504b6a;
+    font-size: 12px;
+}
+
+/* 공개 관련 동작은 갤러리 관리를 펼쳤을 때 표시 */
+.dohwa-my-character-gallery-actions {
+    display: grid;
+    gap: 6px;
+    padding: 4px 2px 2px;
+}
+
+/* 움직임과 공개 정보 대화상자 */
 .dohwa-my-character-viewer {
     box-sizing: border-box;
     width: min(760px, calc(100% - 32px));
@@ -443,4 +659,61 @@
     border: 1px solid #cbc4d5;
     border-radius: 5px;
     font: inherit;
+}
+
+/* ⭐ 포트폴리오 등록 버튼과 작품 종류 선택 */
+.mypage-portfolio-register {
+    display: grid;
+    text-align: right;
+}
+
+.mypage-portfolio-register > summary {
+    list-style: none;
+}
+
+.mypage-portfolio-register > summary::-webkit-details-marker {
+    display: none;
+}
+
+/* 등록 선택지는 좁은 화면에서 줄바꿈합니다. */
+.mypage-portfolio-register nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+/* ⭐ 내 커뮤니티 글을 제목과 작성일이 있는 세로 목록으로 표시 */
+.mypage-community-posts {
+    display: grid;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+}
+
+.mypage-community-posts li {
+    min-width: 0;
+    border-bottom: 1px solid #ddd4ef;
+}
+
+/* 행 전체를 눌러 커뮤니티 글 상세로 이동 */
+.mypage-community-posts a {
+    display: grid;
+    gap: 4px;
+    padding: 10px 6px;
+    color: inherit;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.mypage-community-posts a:hover,
+.mypage-community-posts a:focus-visible {
+    background: #f7f5ff;
+}
+
+/* 글 분류와 작성일의 보조 글씨 */
+.mypage-community-posts small {
+    color: #504b6a;
+    font-size: 12px;
 }

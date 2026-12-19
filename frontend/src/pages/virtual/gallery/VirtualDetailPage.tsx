@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useSupabaseUser } from '../../../lib/useSupabaseUser'
-import { getPublicVirtual, visitPublicVirtual } from './publicVirtualService'
+import { getPublicMotion, getPublicVirtual, visitPublicVirtual } from './publicVirtualService'
 import type { PublicVirtual } from './publicVirtualService'
+import { publicMotion } from './publicMotionFormat'
 import './VirtualGalleryPage.css'
 import './VirtualDetailPage.css'
 
@@ -17,10 +18,7 @@ function VirtualDetail({ work, relatedWorks }: {
     return (
         <>
             <div className="virtual-detail-layout">
-                {/* ⭐ 공개할 때 복사한 렌더링 이미지 표시 */}
-                <section className="virtual-detail-screen" aria-label="버추얼 대표 이미지">
-                    <img src={work.poster} alt={work.title} />
-                </section>
+                <PublicVirtualMotion key={work.id} work={work} />
 
                 <div className="virtual-detail-side virtual-window">
                     {/* 작품 정보와 작가 프로필 */}
@@ -52,12 +50,84 @@ function VirtualDetail({ work, relatedWorks }: {
     )
 }
 
+// 프레임 로드 전과 오래된 공개본에서는 대표 이미지가 먼저 보입니다.
+function PublicVirtualMotion({ work }: { work: PublicVirtual }) {
+    const player = useRef<HTMLCanvasElement>(null)
+    const [sheet, setSheet] = useState<HTMLImageElement>()
+    const [ready, setReady] = useState(false)
+    const [paused, setPaused] = useState(() =>
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    )
+
+    useEffect(() => {
+        const controller = new AbortController()
+        void getPublicMotion(work.id, controller.signal).then(async (source) => {
+            if (!source || controller.signal.aborted) return
+            const image = new Image()
+            image.src = source
+            await image.decode()
+            const size = image.naturalWidth / publicMotion.columns
+            if (!controller.signal.aborted && Number.isInteger(size) && size >= 1 && size <= 192
+                && image.naturalHeight === size * publicMotion.rows) {
+                setSheet(image)
+            }
+        }).catch(() => {
+            // 미리보기를 읽지 못해도 작품 대표 이미지는 계속 표시합니다.
+        })
+        return () => controller.abort()
+    }, [work.id])
+
+    useEffect(() => {
+        const target = player.current
+        const context = target?.getContext('2d')
+        if (!sheet || !target || !context || paused) return
+
+        const { columns, rows, fps } = publicMotion
+        const size = sheet.naturalWidth / columns
+        target.width = size
+        target.height = size
+        const start = performance.now()
+        let previous = -1
+        let request = 0
+
+        function draw(now: number) {
+            const frame = Math.floor((now - start) * fps / 1000) % (columns * rows)
+            if (frame !== previous && context) {
+                context.clearRect(0, 0, size, size)
+                context.drawImage(sheet!, (frame % columns) * size, Math.floor(frame / columns) * size,
+                    size, size, 0, 0, size, size)
+                if (previous === -1) setReady(true)
+                previous = frame
+            }
+            request = requestAnimationFrame(draw)
+        }
+
+        request = requestAnimationFrame(draw)
+        return () => cancelAnimationFrame(request)
+    }, [sheet, paused])
+
+    return (
+        <section className="virtual-detail-screen" aria-label="버추얼 움직임 미리보기">
+            <img src={work.poster} alt={work.title} hidden={ready} />
+            {sheet && (
+                <>
+                    <canvas ref={player} aria-label={`${work.title} 기본 움직임`} hidden={!ready} />
+                    <button className="virtual-action virtual-motion-toggle" type="button"
+                        onClick={() => setPaused((value) => !value)}>
+                        {paused ? '움직임 재생' : '움직임 일시정지'}
+                    </button>
+                </>
+            )}
+        </section>
+    )
+}
+
 function VirtualStats({ work, userId }: { work: PublicVirtual; userId: string | null | undefined }) {
     const [activity, setActivity] = useState<Awaited<ReturnType<typeof visitPublicVirtual>>>()
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState('')
 
-    // ⭐ 로그인한 계정의 조회와 좋아요를 서버에서 집계합니다.
+    // 로그인한 계정의 조회와 좋아요를 서버에서 집계합니다.
     useEffect(() => {
         if (!userId) return
         const controller = new AbortController()

@@ -2,9 +2,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import type { ChangeEvent, FormEvent, PointerEvent } from 'react'
-import { Navigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { supabase } from '../../../lib/supabase'
+import { communityApi } from '../../community/communityApi'
+import type { Post } from '../../community/communityTypes'
+import { myStageWorksUrl } from '../../stage/stageWorks'
 import AccountSettingsPanel from '../settings/AccountSettingsPanel'
+import ArtistRegistration from './ArtistRegistration'
+import lockIcon from '../../rooms/icons/lock-closed.svg'
 import MyCharactersPanel from './MyCharactersPanel'
 import './MyPage.css'
 
@@ -135,16 +140,22 @@ function AvatarCrop({
     )
 }
 
-const publicTabs = [
+const profileTabs = [
     { key: 'portfolio', label: '포트폴리오', empty: '아직 등록된 작품이 없어요.' },
-    { key: 'clips', label: '도화 클립', empty: '아직 올린 클립이 없어요.' },
-    { key: 'posts', label: '커뮤니티 글', empty: '아직 작성한 글이 없어요.' },
-]
+    { key: 'clips', label: '붓씬', empty: '아직 올린 붓씬이 없어요.' },
+    { key: 'posts', label: '커뮤니티 글', empty: '' },
+    { key: 'character', label: '마이캐릭터', empty: '공개된 마이캐릭터는 작가 페이지에서 볼 수 있어요.' },
+    { key: 'settings', label: '계정 설정', empty: '' },
+] as const
 
-const ownerTabs = [
-    { key: 'character', label: '마이캐릭터' },
-    { key: 'settings', label: '계정 설정' },
-]
+type TabKey = typeof profileTabs[number]['key']
+type Visibility = Record<'posts' | 'character', boolean>
+const defaultVisibility: Visibility = { posts: false, character: false }
+
+// ⭐ 포트폴리오와 붓씬은 항상 공개하고, 두 메뉴에서만 잠금을 전환합니다.
+function canToggleVisibility(key: TabKey | undefined): key is keyof Visibility {
+    return key === 'posts' || key === 'character'
+}
 
 const bucket = 'dohwa-profile-avatars'
 const profileColumns = 'nickname, avatar_path, bio, contact_email, contact_phone, show_contact_email, show_contact_phone'
@@ -159,6 +170,97 @@ type Profile = {
     show_contact_phone: boolean
 }
 
+// ⭐ 커뮤니티 최신 목록에서 로그인 계정의 글만 골라 표시합니다.
+function MyCommunityPosts({ userId }: { userId: string }) {
+    const [page, setPage] = useState(1)
+    const [posts, setPosts] = useState<Post[]>([])
+    const [pending, setPending] = useState(true)
+    const [hasMore, setHasMore] = useState(false)
+    const [error, setError] = useState(false)
+    const [attempt, setAttempt] = useState(0)
+
+    useEffect(() => {
+        let active = true
+
+        // 한 번에 최대 세 페이지를 조회해, 글이 많아도 요청을 나눕니다.
+        async function loadPosts() {
+            const found = new Map<string, Post>()
+            let nextPage = page
+            let more = true
+
+            try {
+                for (let count = 0; count < 3 && more && active; count += 1) {
+                    const result = await communityApi.list({
+                        category: '전체',
+                        search: '',
+                        sort: 'latest',
+                        page: nextPage,
+                    })
+                    for (const post of result.posts) {
+                        if (post.author.id === userId) found.set(post.id, post)
+                    }
+                    more = result.hasMore
+                    nextPage += 1
+                }
+                if (!active) return
+                setPosts((previous) => {
+                    const merged = new Map(previous.map((post) => [post.id, post]))
+                    for (const post of found.values()) merged.set(post.id, post)
+                    return [...merged.values()]
+                })
+                setHasMore(more)
+            } catch {
+                if (active) setError(true)
+            } finally {
+                if (active) setPending(false)
+            }
+        }
+
+        void loadPosts()
+        return () => { active = false }
+    }, [userId, page, attempt])
+
+    return (
+        <>
+            {posts.length > 0 && (
+                <ul className="mypage-community-posts" aria-label="내가 작성한 커뮤니티 글">
+                    {posts.map((post) => (
+                        <li key={post.id}>
+                            <Link to={`/community/${encodeURIComponent(post.id)}`}>
+                                <strong>{post.title}</strong>
+                                <small>
+                                    {post.category} · <time dateTime={post.createdAt}>
+                                        {new Date(post.createdAt).toLocaleDateString('ko-KR')}
+                                    </time>
+                                </small>
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {pending && <p role="status">작성한 글을 불러오는 중이에요.</p>}
+            {error && (
+                <div role="alert">
+                    <p>작성한 글을 불러오지 못했어요.</p>
+                    <button className="mypage-action" type="button" onClick={() => {
+                        setError(false)
+                        setPending(true)
+                        setAttempt((previous) => previous + 1)
+                    }}>다시 시도</button>
+                </div>
+            )}
+            {!pending && !error && (
+                hasMore ? (
+                    <button className="mypage-action" type="button" onClick={() => {
+                        setPending(true)
+                        setPage((previous) => previous + 3)
+                    }}>이전 글 더 찾아보기</button>
+                ) : posts.length === 0 && <p className="mypage-empty">아직 작성한 글이 없어요.</p>
+            )}
+        </>
+    )
+}
+
 function MyPage() {
     const [user, setUser] = useState<User | null>()
     useEffect(() => {
@@ -171,20 +273,22 @@ function MyPage() {
     if (user === undefined) return <main className="mypage">로그인 상태를 확인하고 있어요.</main>
     if (user === null) return <Navigate to="/login" replace />
 
-    return <ProfileSettings key={user.id} userId={user.id} email={user.email}
-        emailConfirmed={Boolean(user.email_confirmed_at)} />
+    return <ProfileSettings key={user.id} userId={user.id} email={user.email} />
 }
 
-function ProfileSettings({ userId, email, emailConfirmed }: {
-    userId: string
-    email?: string
-    emailConfirmed: boolean
-}) {
+function ProfileSettings({ userId, email }: { userId: string; email?: string }) {
     const [searchParams, setSearchParams] = useSearchParams()
-    const isPreview = searchParams.get('view') === 'public'
-    const tabs = isPreview ? publicTabs : [...publicTabs, ...ownerTabs]
-    const activeTab = tabs.find((tab) => tab.key === searchParams.get('tab')) ?? publicTabs[0]
-    const publicTab = publicTabs.find((tab) => tab.key === activeTab.key)
+    const view = searchParams.get('view')
+    const isPreview = view === 'public'
+    const [visibility, setVisibility] = useState<Visibility>()
+    const [visibilityError, setVisibilityError] = useState('')
+    const [savingVisibility, setSavingVisibility] = useState(false)
+    const tabs = isPreview
+        ? profileTabs.filter(({ key }) => key === 'portfolio' || key === 'clips' ||
+            (canToggleVisibility(key) && visibility?.[key]))
+        : profileTabs
+    const activeTab = tabs.find(({ key }) => key === searchParams.get('tab')) ?? tabs[0]
+    const activeKey = activeTab?.key
     const editDialog = useRef<HTMLDialogElement>(null)
     const [attempt, setAttempt] = useState(0)
     const [profile, setProfile] = useState<Profile>()
@@ -199,6 +303,39 @@ function ProfileSettings({ userId, email, emailConfirmed }: {
     const [notice, setNotice] = useState('')
     const photoJob = useRef(0)
     const getCroppedPhoto = useRef<(() => Promise<Blob>) | null>(null)
+
+    // ⭐ 공개 설정은 로그인 계정에 저장하고, 읽기에 실패하면 미리보기를 잠급니다.
+    useEffect(() => {
+        const controller = new AbortController()
+        void supabase.from('mypage_visibility')
+            .select('posts,character').eq('user_id', userId)
+            .abortSignal(controller.signal).maybeSingle()
+            .then(({ data, error }) => {
+                if (controller.signal.aborted) return
+                if (error) setVisibilityError('공개 설정을 불러오지 못했어요.')
+                else {
+                    setVisibility(data ?? defaultVisibility)
+                    setVisibilityError('')
+                }
+            })
+        return () => controller.abort()
+    }, [userId, attempt])
+
+    async function toggleVisibility(key: keyof Visibility) {
+        if (!visibility || savingVisibility) return
+        setSavingVisibility(true)
+        setVisibilityError('')
+        try {
+            const { error } = await supabase.from('mypage_visibility')
+                .upsert({ user_id: userId, [key]: !visibility[key] }, { onConflict: 'user_id' })
+            if (error) throw error
+            setVisibility({ ...visibility, [key]: !visibility[key] })
+        } catch {
+            setVisibilityError('공개 설정을 저장하지 못했어요.')
+        } finally {
+            setSavingVisibility(false)
+        }
+    }
 
     // 로그인한 회원의 프로필 조회
     useEffect(() => {
@@ -373,17 +510,25 @@ function ProfileSettings({ userId, email, emailConfirmed }: {
         ? <img src={avatarUrl} alt="프로필 사진" />
         : <span aria-hidden="true">{nickname?.[0] || '도'}</span>
 
-    function openTab(key: string) {
+    function openTab(key: TabKey) {
         setSearchParams(isPreview ? { view: 'public', tab: key } : { tab: key })
+    }
+
+    if (view === 'artist-registration') {
+        if (!profile && !loadError) return <main className="mypage">프로필을 불러오는 중이에요.</main>
+        return <ArtistRegistration userId={userId} nickname={nickname ?? ''} bio={profile?.bio ?? ''} />
     }
 
     return (
         <main className="mypage">
             <h1>{isPreview ? displayName : '마이페이지'}</h1>
+            <div className="mypage-layout">
             <section className="mypage-profile" aria-label="작가 프로필">
+                {/* ⭐ 닉네임은 프로필 상단 제목 바에 가운데 정렬합니다. */}
+                <h2 className="mypage-profile-title">{displayName}</h2>
                 <div className="mypage-avatar">{avatar}</div>
                 <div className="mypage-identity">
-                    {isPreview ? <p>공개 화면 미리보기</p> : <h2>{displayName}</h2>}
+                    {isPreview && <p>공개 화면 미리보기</p>}
                     {profile?.bio && <p>{profile.bio}</p>}
                     {isPreview && profile?.show_contact_email && profile.contact_email &&
                         <p>연락용 이메일 · {profile.contact_email}</p>}
@@ -401,11 +546,15 @@ function ProfileSettings({ userId, email, emailConfirmed }: {
                                 editDialog.current?.showModal()
                             }}>프로필 수정</button>
                     )}
+                    {!isPreview && (
+                        <Link className="mypage-action" to="/mypage?view=artist-registration">작가 등록</Link>
+                    )}
                     <button className="mypage-action" type="button" onClick={() => setSearchParams(
-                        isPreview ? { tab: activeTab.key } : { view: 'public', tab: publicTab?.key ?? 'portfolio' },
+                        isPreview ? { tab: activeKey ?? 'portfolio' } : { view: 'public', tab: activeKey ?? 'portfolio' },
                     )}>{isPreview ? '마이페이지로 돌아가기' : '공개 화면 보기'}</button>
                 </div>
             </section>
+            <div className="mypage-content">
             {notice && <p role="status">{notice}</p>}
             {(loadError || extraFieldsError) && <div className="mypage-panel" role="status">
                 <p>{loadError || extraFieldsError}</p>
@@ -490,23 +639,88 @@ function ProfileSettings({ userId, email, emailConfirmed }: {
             </dialog>
 
             <nav className="mypage-tabs" aria-label="프로필 메뉴">
-                {tabs.map((tab) => (
-                    <button key={tab.key} type="button" onClick={() => openTab(tab.key)}
-                        aria-current={tab.key === activeTab.key ? 'true' : undefined}>{tab.label}</button>
-                ))}
+                {tabs.map((tab) => {
+                    const locked = tab.key === 'settings' ||
+                        (canToggleVisibility(tab.key) && !visibility?.[tab.key])
+                    return (
+                        <button key={tab.key} type="button" onClick={() => openTab(tab.key)}
+                            aria-current={tab.key === activeKey ? 'true' : undefined}>
+                            {tab.label}
+                            {locked && <img className="mypage-lock" src={lockIcon} alt="비공개" />}
+                        </button>
+                    )
+                })}
             </nav>
 
-            <section className="mypage-panel" aria-label={activeTab.label}>
-                {publicTab && <p className="mypage-empty">{publicTab.empty}</p>}
+            {/* ⭐ 현재 탭의 우측 상단에서 공개 상태를 전환합니다. */}
+            <section className="mypage-panel" aria-label={activeTab?.label ?? '공개 메뉴'}>
+                {/* ⭐ 본인 탭에서 기존 작품 공개·붓씬 등록 화면으로 연결합니다. */}
+                {!isPreview && activeKey === 'portfolio' && (
+                    <div className="mypage-panel-visibility">
+                        <details className="mypage-portfolio-register">
+                            <summary className="mypage-action">포트폴리오 등록</summary>
+                            <nav aria-label="등록할 작품 종류">
+                                <Link className="mypage-action" to="/mypage?tab=character">마이캐릭터 공개</Link>
+                                <Link className="mypage-action" to={myStageWorksUrl}>스토리 작품 관리</Link>
+                            </nav>
+                        </details>
+                    </div>
+                )}
+                {!isPreview && activeKey === 'clips' && (
+                    <div className="mypage-panel-visibility">
+                        <Link className="mypage-action" to="/clip?view=upload">붓씬 등록</Link>
+                    </div>
+                )}
+                {!isPreview && (activeKey === 'settings' || canToggleVisibility(activeKey)) && (
+                    <div className="mypage-panel-visibility">
+                        {/* ⭐ 커뮤니티 글 탭에서 기존 글쓰기 화면을 엽니다. */}
+                        {activeKey === 'posts' && (
+                            <Link className="mypage-action" to="/community/write">커뮤니티 글쓰기</Link>
+                        )}
+                        {activeKey === 'character' && (
+                            <Link className="mypage-action mypage-character-create" to="/virtual/create">
+                                마이캐릭터 만들기
+                            </Link>
+                        )}
+                        {activeKey === 'settings' ? (
+                            <span><img className="mypage-lock" src={lockIcon} alt="" />비공개</span>
+                        ) : (
+                            <button className="mypage-action" type="button"
+                                disabled={!visibility || savingVisibility}
+                                aria-label={`${activeTab.label} 공개 설정`}
+                                aria-pressed={Boolean(visibility?.[activeKey])}
+                                onClick={() => void toggleVisibility(activeKey)}>
+                                {visibility?.[activeKey] === false && <img className="mypage-lock" src={lockIcon} alt="" />}
+                                {!visibility ? '공개 설정' : visibility[activeKey] ? '공개' : '비공개'}
+                            </button>
+                        )}
+                    </div>
+                )}
+                {visibilityError && canToggleVisibility(activeKey) && (
+                    <div role="alert">
+                        <p>{visibilityError}</p>
+                        {!visibility && (
+                            <button className="mypage-action" type="button" onClick={() => {
+                                setVisibilityError('')
+                                setAttempt((previous) => previous + 1)
+                            }}>공개 설정 다시 불러오기</button>
+                        )}
+                    </div>
+                )}
+                {activeTab?.empty && (activeKey !== 'character' || isPreview) && (
+                    <p className="mypage-empty">{activeTab.empty}</p>
+                )}
+                {/* ⭐ 비공개 탭은 본인에게만 보이고, 공개 미리보기는 공개 설정을 따릅니다. */}
+                {activeKey === 'posts' && <MyCommunityPosts key={userId} userId={userId} />}
                 {/* ⭐ 본인 마이캐릭터 목록과 움직임 미리보기 */}
-                {activeTab.key === 'character' && (
+                {!isPreview && activeKey === 'character' && (
                     <MyCharactersPanel key={userId} artistName={profile?.nickname ?? ''} />
                 )}
-                {/* ⭐ 기존 계정 설정 탭에 계정 관리 기능 연결 */}
-                {activeTab.key === 'settings' && (
-                    <AccountSettingsPanel email={email} emailConfirmed={emailConfirmed} />
-                )}
+                {/* ⭐ 계정 설정은 본인 화면에서만 표시 */}
+                {!isPreview && activeKey === 'settings' && <AccountSettingsPanel email={email} />}
             </section>
+            </div>
+            </div>
         </main>
     )
 }

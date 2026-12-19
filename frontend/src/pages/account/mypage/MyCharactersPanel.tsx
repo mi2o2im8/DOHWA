@@ -9,6 +9,7 @@ import type { MyVirtualPublication } from '../../virtual/gallery/publicVirtualSe
 import { Link } from 'react-router'
 import { drawMotion } from '../../virtual/studio/characterEditor'
 import type { Editor } from '../../virtual/studio/characterEditor'
+import { renderPublicMotion } from '../../virtual/studio/renderPublicMotion'
 import { listMyCharacters, loadMyCharacter } from '../../virtual/studio/myCharacterService'
 import type { CharacterSummary } from '../../virtual/studio/myCharacterService'
 
@@ -117,7 +118,11 @@ export default function MyCharactersPanel({ artistName }: { artistName: string }
         setPublicationError('')
         try {
             if (hidden) await unpublishVirtual(updated.id)
-            else await publishVirtual(updated.id, updated.title, updated.artist_name)
+            else {
+                // ⭐ 현재 저장된 설정으로 공개 움직임을 생성합니다.
+                const motionSheet = await renderPublicMotion(updated.id)
+                await publishVirtual(updated.id, updated.title, updated.artist_name, motionSheet)
+            }
 
             setPublicationList((items) => {
                 const otherItems = (items ?? []).filter((item) => item.id !== updated.id)
@@ -134,7 +139,6 @@ export default function MyCharactersPanel({ artistName }: { artistName: string }
 
     return (
         <>
-            <Link className="mypage-action" to="/virtual/create">마이캐릭터 만들기</Link>
             {listFailed && (
                 <div role="status">
                     <p>마이캐릭터를 불러오지 못했어요.</p>
@@ -165,11 +169,19 @@ export default function MyCharactersPanel({ artistName }: { artistName: string }
                     {characters?.map(({ id, thumbnail, created_at }) => {
                         const current = publicationList?.find((item) => item.id === id)
                         return (
-                            <li key={id}>
-                                <img src={thumbnail} alt="등록한 캐릭터 대표 이미지" />
-                                <time dateTime={created_at}>
-                                    {new Date(created_at).toLocaleString('ko-KR')}
-                                </time>
+                            <li key={id} className="dohwa-my-character-card">
+                                {/* ⭐ 표지 크기가 달라도 카드의 이미지 영역을 고정합니다. */}
+                                <div className="dohwa-my-character-cover">
+                                    <img src={thumbnail} alt="등록한 캐릭터 대표 이미지" loading="lazy" />
+                                </div>
+                                <div className="dohwa-my-character-info">
+                                    <h2>{current?.title || '마이캐릭터'}</h2>
+                                    <time dateTime={created_at}>
+                                        {new Date(created_at).toLocaleDateString('ko-KR')}
+                                    </time>
+                                </div>
+
+                                {/* 캐릭터 자체 편집 영역. 추후 같은 캐릭터 ID에 스토리 표정 관리를 연결합니다. */}
                                 <div className="dohwa-my-character-actions">
                                     <button
                                         type="button"
@@ -189,32 +201,41 @@ export default function MyCharactersPanel({ artistName }: { artistName: string }
                                     >
                                         수정하기
                                     </Link>
-                                    {publicationList && (
-                                        <button
-                                            type="button"
-                                            className="mypage-action"
-                                            aria-haspopup="dialog"
-                                            onClick={() => openPublication(id, current)}
-                                        >
-                                            {current ? '공개 정보 수정' : '갤러리에 공개'}
-                                        </button>
-                                    )}
-                                    {current && (
-                                        <>
-                                            <Link className="mypage-action" to={`/virtual/${id}`}>
-                                                공개 작품 보기
-                                            </Link>
+                                </div>
+
+                                {/* ⭐ 갤러리 관리만 펼쳐서 공개 관련 작업을 확인합니다. */}
+                                {publicationList && (
+                                    <details className="dohwa-my-character-gallery">
+                                        <summary>
+                                            갤러리 관리 <span>{current ? '공개' : '미공개'}</span>
+                                        </summary>
+                                        <div className="dohwa-my-character-gallery-actions">
                                             <button
                                                 type="button"
                                                 className="mypage-action"
                                                 aria-haspopup="dialog"
-                                                onClick={() => openPublication(id, current, true)}
+                                                onClick={() => openPublication(id, current)}
                                             >
-                                                비공개로 전환
+                                                {current ? '공개 정보 수정' : '갤러리에 공개'}
                                             </button>
-                                        </>
-                                    )}
-                                </div>
+                                            {current && (
+                                                <>
+                                                    <Link className="mypage-action" to={`/virtual/${id}`}>
+                                                        공개 작품 보기
+                                                    </Link>
+                                                    <button
+                                                        type="button"
+                                                        className="mypage-action"
+                                                        aria-haspopup="dialog"
+                                                        onClick={() => openPublication(id, current, true)}
+                                                    >
+                                                        비공개로 전환
+                                                    </button>
+                                                </>
+                                            )}
+                                        </div>
+                                    </details>
+                                )}
                             </li>
                         )
                     })}
@@ -257,7 +278,7 @@ export default function MyCharactersPanel({ artistName }: { artistName: string }
                             <p>작품이 갤러리에서 내려가고 기존 조회수와 좋아요가 삭제돼요.</p>
                         ) : (
                             <>
-                                <p>작품명, 작가명, 캐릭터 대표 이미지가 갤러리에 표시돼요.</p>
+                                <p>작품명과 작가명이 표시되고, 저장한 기본 움직임이 공개 상세에서 재생돼요.</p>
                                 <label>
                                     작품명
                                     <input

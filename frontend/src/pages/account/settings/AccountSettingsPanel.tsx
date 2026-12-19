@@ -3,11 +3,11 @@ import type { FormEvent } from 'react'
 import { supabase } from '../../../lib/supabase'
 import './AccountSettingsPanel.css'
 
-export default function AccountSettingsPanel({ email, emailConfirmed }: { email?: string; emailConfirmed: boolean }) {
+export default function AccountSettingsPanel({ email }: { email?: string }) {
     const [pending, setPending] = useState(false)
     const [notice, setNotice] = useState('')
 
-    // ⭐ 현재 비밀번호를 확인하고 새 비밀번호 저장
+    // 현재 비밀번호를 확인하고 새 비밀번호 저장
     async function changePassword(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
         if (pending) return
@@ -46,7 +46,7 @@ export default function AccountSettingsPanel({ email, emailConfirmed }: { email?
         }
     }
 
-    // ⭐ 현재 브라우저의 로그인 세션 종료
+    // 현재 브라우저의 로그인 세션 종료
     async function signOut() {
         if (pending) return
         setPending(true)
@@ -66,7 +66,6 @@ export default function AccountSettingsPanel({ email, emailConfirmed }: { email?
             <section className="account-settings-section">
                 <h2>로그인 이메일</h2>
                 <p>{email ?? '등록된 이메일이 없어요.'}</p>
-                {email && <p>{emailConfirmed ? '이메일 인증 완료' : '이메일 미인증'}</p>}
             </section>
 
             <section className="account-settings-section">
