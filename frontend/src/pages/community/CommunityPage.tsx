@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { categories } from './communityTypes'
 import type { Category, HotIssue, Post } from './communityTypes'
 import { communityApi } from './communityApi'
-import { AuthorLabel, Preview, Reactions, useCommunityUser } from './communityParts'
+import { AuthorLabel, CommunityIcon, Preview, Reactions, useCommunityUser } from './communityParts'
 import './CommunityPage.css'
 
 // HOT 배너에 필요한 게시글 및 목록 복원 정보
@@ -33,8 +33,6 @@ function HotBanner({
     const issue = issues[activeIndex]
     const playing = visible && !paused && !hover && !hidden
     const canShift = issues.length > 1
-    const title = issue?.title ??
-        '오늘도 어떤 창작을\n하고 있나요?'
 
     // 화면 이탈 및 브라우저 탭 전환 감지
     useEffect(() => {
@@ -78,66 +76,6 @@ function HotBanner({
             onMouseLeave={() => setHover(false)}
         >
             <div className="dc-hero-inner">
-                {/* HOT 제목 및 전환 제어 */}
-                <div
-                    className="dc-copy"
-                    key={issue?.id ?? 'empty'}
-                >
-                    <small>
-                        TODAY'S HOT
-                        {issue && ` / ${activeIndex + 1} · ${issue.name}`}
-                    </small>
-                    <h1>{title}</h1>
-                    <p>
-                        {issue?.description ??
-                            '등록된 HOT 이슈가 아직 없어요.'}
-                    </p>
-                    <div
-                        className="dc-controls"
-                        hidden={!issue}
-                    >
-                        <button
-                            type="button"
-                            disabled={!canShift}
-                            onClick={() => shift(-1)}
-                            aria-label="이전 이슈"
-                        >
-
-                            〈
-
-                        </button>
-                        {issues.map((item, i) => (
-                            <button
-                                key={item.id}
-                                type="button"
-                                className={i === activeIndex
-                                    ? 'dc-dot on' : 'dc-dot'}
-                                aria-label={`이슈 ${i + 1}`}
-                                aria-pressed={i === activeIndex}
-                                onClick={() => setIndex(i)}
-                            />
-                        ))}
-                        <button
-                            type="button"
-                            disabled={!canShift}
-                            onClick={() => shift(1)}
-                            aria-label="다음 이슈"
-                        >
-
-                            〉
-
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setPaused(value => !value)}
-                            aria-label={paused
-                                ? '자동 전환 재생' : '자동 전환 일시정지'}
-                        >
-                            {paused ? '▶' : 'Ⅱ'}
-                        </button>
-                    </div>
-                </div>
-
                 {/* 겹쳐진 액자별 실제 게시글 상세 이동 */}
                 <div
                     className="dc-collage"
@@ -176,7 +114,7 @@ function HotBanner({
                         )
                     })}
                     {/* 메모지는 클릭을 가로채지 않음 */}
-                    <div className="dc-note">
+                    <div className="dc-feature-note">
                         <small>Today's Pick</small>
                         <strong>
                             {issue?.posts[0]?.title ?? '작품을 기다려요'}
@@ -187,8 +125,87 @@ function HotBanner({
                         </small>
                     </div>
                 </div>
+                {/* ⭐ 콜라주 바로 아래의 이전·다음과 자동 전환 조작 */}
+                <div className="dc-controls" hidden={!issue} aria-label="추천 작품 조작">
+                    <button
+                        type="button"
+                        disabled={!canShift}
+                        onClick={() => shift(-1)}
+                        aria-label="이전 이슈"
+                    >
+                        <CommunityIcon name="previous" />
+                    </button>
+                    {issues.map((item, i) => (
+                        <button
+                            key={item.id}
+                            type="button"
+                            className={i === activeIndex ? 'dc-dot on' : 'dc-dot'}
+                            aria-label={`이슈 ${i + 1}`}
+                            aria-pressed={i === activeIndex}
+                            onClick={() => setIndex(i)}
+                        />
+                    ))}
+                    <button
+                        type="button"
+                        disabled={!canShift}
+                        onClick={() => shift(1)}
+                        aria-label="다음 이슈"
+                    >
+                        <CommunityIcon name="next" />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setPaused(value => !value)}
+                        aria-label={paused ? '자동 전환 재생' : '자동 전환 일시정지'}
+                    >
+                        <CommunityIcon name={paused ? 'play' : 'pause'} />
+                    </button>
+                </div>
             </div>
         </div>
+    )
+}
+
+// ⭐ 썸네일에만 프레임을 두고, 프로필 옆 두 줄에 게시글 정보 배치
+function CommunityPostCard({ post, from, rememberScroll, user, notify }: {
+    post: Post
+    from: string
+    rememberScroll: () => void
+    user: string | null | undefined
+    notify: (text: string) => void
+}) {
+    const postPath = `/community/${post.id}`
+    const { author } = post
+    return (
+        <article className="dc-post">
+            <Link className="dc-post-image" to={postPath} state={{ from }} onClick={rememberScroll}>
+                <Preview post={post} />
+            </Link>
+            <div className="dc-post-meta">
+                <Link
+                    className="dc-post-avatar"
+                    to={`/artist?author=${encodeURIComponent(author.id)}`}
+                    aria-label={`${author.nickname} 작가 프로필`}
+                >
+                    {author.avatarUrl ? <img src={author.avatarUrl} alt="" loading="lazy" />
+                        : Array.from(author.nickname.trim())[0] ?? '작'}
+                </Link>
+                <div className="dc-post-copy">
+                    <div className="dc-post-title-row">
+                        <Link className="dc-post-title" to={postPath} state={{ from }} onClick={rememberScroll}>
+                            {post.title}
+                        </Link>
+                        <Reactions compact post={post} user={user} notify={notify} />
+                    </div>
+                    <div className="dc-post-byline">
+                        <AuthorLabel author={author} showAvatar={false} />
+                        <small>
+                            {post.category} · {new Date(post.createdAt).toLocaleDateString('ko-KR')}
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </article>
     )
 }
 
@@ -304,31 +321,17 @@ export default function CommunityPage() {
         <div
             className="dc dc-community-page"
             ref={root}
+            role="main"
         >
+            <h1 className="dc-page-title">커뮤니티</h1>
             {/* HOT 이슈 배너 */}
             <HotBanner
                 issues={issues}
                 from={from}
                 rememberScroll={rememberScroll}
             />
-            {hotError && <p role="status">HOT 이슈를 불러오지 못했어요.</p>}
-            <div
-                className="dc-content"
-                role="main"
-            >
-                {/* 커뮤니티 제목 및 글쓰기 */}
-                <div className="dc-heading">
-                    <div>
-                        <h2>커뮤니티</h2>
-                        <small>창작의 모든 순간을 함께 나눠요.</small>
-                    </div>
-                    <button
-                        className="dc-primary"
-                        onClick={write}
-                    >
-                        ＋ 글쓰기
-                    </button>
-                </div>
+            {hotError && <p className="dc-hot-error" role="status">HOT 이슈를 불러오지 못했어요.</p>}
+            <div className="dc-content">
                 {/* 카테고리 메뉴 */}
                 <div
                     role="navigation"
@@ -346,113 +349,98 @@ export default function CommunityPage() {
                         </button>
                     ))}
                 </div>
-                {/* 검색, 정렬 및 보기 방식 */}
-                <div className="dc-tools">
-                    <input
-                        type="search"
-                        value={search}
-                        placeholder="제목, 내용, 작가 검색"
-                        aria-label="게시글 검색"
-                        onChange={event => update('q', event.target.value)}
-                    />
-                    <span className="dc-spacer" />
-                    <select
-                        value={sort}
-                        aria-label="정렬"
-                        onChange={event => update('sort', event.target.value)}
-                    >
-                        <option value="latest">최신순</option>
-                        <option value="popular">인기순</option>
-                        <option value="views">조회수순</option>
-                    </select>
-                    <button
-                        className={mode === 'grid' ? 'on' : ''}
-                        aria-label="갤러리 보기"
-                        onClick={() => update('mode', 'grid')}
-                    >
-                        ▦
-                    </button>
-                    <button
-                        className={mode === 'list' ? 'on' : ''}
-                        aria-label="목록 보기"
-                        onClick={() => update('mode', 'list')}
-                    >
-                        ☰
-                    </button>
-                </div>
-                {notice && <p role="status">{notice}</p>}
-                {/* 게시글 목록 및 조회 상태 */}
-                <div className={`dc-feed ${mode === 'list' ? 'dc-list' : ''}`}>
-                    {status === 'loading' && <p className="dc-empty">불러오는 중...</p>}
-                    {status === 'error' && (
-                        <div className="dc-empty">
-                            <p>게시글을 불러오지 못했어요.</p>
-                            <button onClick={() => setRetry(value => value + 1)}>
-                                다시 시도
-                            </button>
-                        </div>
-                    )}
-                    {status === 'ready' && !posts.length && <div className="dc-empty">
-                        <p>표시할 게시글이 없어요.</p>
+                <div className="dc-content-main">
+                    {/* ⭐ 검색·정렬·보기 방식과 글쓰기를 한 줄로 배치 */}
+                    <div className="dc-tools">
+                        <input
+                            type="search"
+                            value={search}
+                            placeholder="제목, 내용, 작가 검색"
+                            aria-label="게시글 검색"
+                            onChange={event => update('q', event.target.value)}
+                        />
+                        <span className="dc-spacer" />
+                        <select
+                            value={sort}
+                            aria-label="정렬"
+                            onChange={event => update('sort', event.target.value)}
+                        >
+                            <option value="latest">최신순</option>
+                            <option value="popular">인기순</option>
+                            <option value="views">조회수순</option>
+                        </select>
                         <button
-                            className="dc-primary"
-                            onClick={write}
+                            className={mode === 'grid' ? 'on' : ''}
+                            type="button"
+                            aria-label="갤러리 보기"
+                            aria-pressed={mode === 'grid'}
+                            onClick={() => update('mode', 'grid')}
                         >
-                            첫 게시글 작성하기
+                            <CommunityIcon name="grid" />
                         </button>
-                    </div>}
-                    {status === 'ready' && posts.map(post => (
-                        <article
-                            key={post.id}
-                            className="dc-post"
+                        <button
+                            className={mode === 'list' ? 'on' : ''}
+                            type="button"
+                            aria-label="목록 보기"
+                            aria-pressed={mode === 'list'}
+                            onClick={() => update('mode', 'list')}
                         >
-                            <Link
-                                className="dc-thumb"
-                                to={`/community/${post.id}`}
-                                state={{ from }}
-                                onClick={rememberScroll}
-                            >
-                                <Preview post={post} />
-                            </Link>
-                            <div>
-                                <Link
-                                    className="dc-title"
-                                    to={`/community/${post.id}`}
-                                    state={{ from }}
-                                    onClick={rememberScroll}
-                                >
-                                    {post.title}
-                                </Link>
-                                <AuthorLabel author={post.author} />
-                                <small>
-                                    {post.category} · {new Date(post.createdAt).toLocaleString('ko-KR')}
-                                </small>
+                            <CommunityIcon name="list" />
+                        </button>
+                        <button type="button" className="dc-primary" onClick={write}>
+                            ＋ 글쓰기
+                        </button>
+                    </div>
+                    {notice && <p role="status">{notice}</p>}
+                    {/* 게시글 목록 및 조회 상태 */}
+                    <div className={`dc-post-list ${mode === 'list' ? 'dc-list' : ''}`}>
+                        {status === 'loading' && <p className="dc-list-empty">불러오는 중...</p>}
+                        {status === 'error' && (
+                            <div className="dc-list-empty">
+                                <p>게시글을 불러오지 못했어요.</p>
+                                <button onClick={() => setRetry(value => value + 1)}>
+                                    다시 시도
+                                </button>
                             </div>
-                            <Reactions
+                        )}
+                        {status === 'ready' && !posts.length && <div className="dc-list-empty">
+                            <p>표시할 게시글이 없어요.</p>
+                            <button
+                                className="dc-primary"
+                                onClick={write}
+                            >
+                                첫 게시글 작성하기
+                            </button>
+                        </div>}
+                        {status === 'ready' && posts.map(post => (
+                            <CommunityPostCard
+                                key={post.id}
                                 post={post}
+                                from={from}
+                                rememberScroll={rememberScroll}
                                 user={user}
                                 notify={setNotice}
                             />
-                        </article>
-                    ))}
-                </div>
-                {(hasMore || page > 1) && (
-                    <div className="dc-pagination">
-                        <button
-                            disabled={page === 1}
-                            onClick={() => update('page', String(page - 1))}
-                        >
-                            이전
-                        </button>
-                        <span>{page} 페이지</span>
-                        <button
-                            disabled={!hasMore}
-                            onClick={() => update('page', String(page + 1))}
-                        >
-                            다음
-                        </button>
+                        ))}
                     </div>
-                )}
+                    {(hasMore || page > 1) && (
+                        <div className="dc-pagination">
+                            <button
+                                disabled={page === 1}
+                                onClick={() => update('page', String(page - 1))}
+                            >
+                                이전
+                            </button>
+                            <span>{page} 페이지</span>
+                            <button
+                                disabled={!hasMore}
+                                onClick={() => update('page', String(page + 1))}
+                            >
+                                다음
+                            </button>
+                        </div>
+                    )}
+                </div>
             </div>
         </div>
     )

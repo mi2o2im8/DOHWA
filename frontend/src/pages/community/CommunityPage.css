@@ -169,7 +169,7 @@
   z-index: 8;
 }
 
-.dc-note {
+.dc-feature-note {
   position: absolute;
   z-index: 5;
   bottom: 0;
@@ -182,7 +182,7 @@
   pointer-events: none;
 }
 
-.dc-note strong {
+.dc-feature-note strong {
   font-family: serif;
   font-size: 22px;
   display: block;
@@ -313,7 +313,7 @@
 }
 
 /* 게시글 갤러리 및 목록 */
-.dc-feed {
+.dc-post-list {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 34px 22px;
@@ -323,7 +323,7 @@
   min-width: 0;
 }
 
-.dc-thumb {
+.dc-post-image {
   display: block;
   width: 100%;
   aspect-ratio: 4/3;
@@ -349,7 +349,7 @@
   transition: transform .35s;
 }
 
-.dc-thumb:hover img {
+.dc-post-image:hover img {
   transform: scale(1.045);
 }
 
@@ -379,7 +379,7 @@
   font-size: 17px;
 }
 
-.dc-title {
+.dc-post-title {
   display: block;
   padding: 11px 0 3px;
   font-weight: 650;
@@ -428,7 +428,7 @@
   color: var(--dc-accent);
 }
 
-.dc-feed.dc-list {
+.dc-post-list.dc-list {
   display: block;
 }
 
@@ -441,11 +441,11 @@
   padding: 15px 0;
 }
 
-.dc-list .dc-thumb {
+.dc-list .dc-post-image {
   aspect-ratio: 1.5;
 }
 
-.dc-list .dc-title {
+.dc-list .dc-post-title {
   padding: 0;
 }
 
@@ -454,7 +454,7 @@
   padding: 8px;
 }
 
-.dc-empty {
+.dc-list-empty {
   grid-column: 1/-1;
   text-align: center;
   padding: 90px 0;
@@ -472,7 +472,7 @@
     height: 270px;
   }
 
-  .dc-feed {
+  .dc-post-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
@@ -496,11 +496,11 @@
     margin-top: 25px;
   }
 
-  .dc-note {
+  .dc-feature-note {
     padding: 8px 12px;
   }
 
-  .dc-note strong {
+  .dc-feature-note strong {
     font-size: 15px;
   }
 
@@ -508,7 +508,7 @@
     padding: 25px 4% 50px;
   }
 
-  .dc-feed {
+  .dc-post-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 25px 12px;
   }
@@ -543,130 +543,477 @@
   margin-top: 40px;
 }
 
-/* ⭐ 공통 레이아웃과 분리된 커뮤니티 본문 */
+/* ⭐ 커뮤니티 목록의 격자 배경, 글자와 프레임 색상 */
 .dc.dc-community-page {
-  display: block;
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  max-width: none;
-  min-height: 100vh;
-  margin: 0;
-  padding: 0;
-  background: #fff;
-  color: #28213f;
-  overflow: visible;
+    --dc-ink: #292649;
+    --dc-muted: #504b6a;
+    --dc-accent: #594595;
+    --dc-line: #9a90b8;
+    --dc-frame: #514b72;
+    --dc-panel-shadow: 2px 3px #49396724;
+    font: 400 15px/1.55 Galmuri11, "Malgun Gothic", sans-serif;
+    min-height: 100dvh;
+    padding: 24px 0 56px;
+    background:
+        linear-gradient(to bottom, #dd92bd36 1px, transparent 1px) 0 0 / 32px 32px,
+        linear-gradient(to right, #86ade448 1px, transparent 1px) 0 0 / 32px 32px,
+        #fff;
+    color: var(--dc-ink);
+}
+.dc-community-page :is(h1, strong, small, button, input, select) {
+    font-family: inherit;
+    letter-spacing: normal;
 }
 
-.dc-community-page .dc-content {
-  display: block;
-  position: relative;
-  width: 100%;
-  max-width: 1330px;
-  margin: 0 auto;
-  background: #fff;
-  overflow: visible;
-}
-
-.dc-community-page .dc-heading {
-  display: flex;
-  position: static;
-  visibility: visible;
-  opacity: 1;
-  width: 100%;
-  gap: 12px;
-  color: #28213f;
-}
-
-.dc-community-page .dc-heading .dc-primary {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  white-space: nowrap;
-}
-
-.dc-community-page .dc-tools {
-  display: flex;
-  position: static;
-  visibility: visible;
-  opacity: 1;
-  width: 100%;
-  color: #28213f;
-}
-
-.dc-community-page .dc-feed {
-  position: static;
-  width: 100%;
-}
-
-.dc-community-page .dc-empty {
-  position: static;
-  padding: 48px 12px;
-  margin: 0;
-}
-
-.dc-community-page .dc-empty p {
-  margin: 0 0 16px;
-}
-
-/* ⭐ 빈 상태에도 v5 액자 배치 유지 */
-.dc-community-page .dc-hero {
-  display: block;
-  width: 100%;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-}
-
-.dc-community-page .dc-print-empty {
-  background: linear-gradient(135deg, #eee8f5, #ded3ed);
-  pointer-events: none;
-}
-
-.dc-community-page .dc-print[href] {
-  display: block;
-  cursor: pointer;
-}
-
-.dc-community-page .dc-copy {
-  min-width: 0;
-  padding-right: 18px;
+/* 화면 제목은 스크린 리더에서 읽을 수 있도록 유지 */
+.dc-community-page .dc-page-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 .dc-community-page [hidden] {
-  display: none !important;
+    display: none !important;
 }
 
-/* ⭐ 작은 화면에서도 검색과 글쓰기 유지 */
-@media (max-width: 680px) {
-  .dc-community-page .dc-heading {
-    align-items: center;
-  }
-
-  .dc-community-page .dc-tools input {
-    flex: 1 0 100%;
-    width: 100%;
-  }
-
-  .dc-community-page .dc-spacer {
-    display: none;
-  }
-}
-
-/* ⭐ 스크롤 고정: HOT은 문서 흐름, 카테고리만 sticky */
-.dc-community-page .dc-categories {
-  position: sticky;
-  top: var(--dc-header, 80px);
-  z-index: 20;
-  background: #fffffffa;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-}
-
+/* ⭐ 추천 작품 콜라주와 전환 버튼 */
 .dc-community-page .dc-hero {
-  position: relative;
+    width: min(1320px, 90vw);
+    margin-inline: auto;
+    overflow: visible;
+    background: transparent;
+}
+.dc-community-page .dc-hero-inner {
+    width: min(100%, 1120px);
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 3px;
+    padding: 8px 12px 4px;
+}
+.dc-community-page .dc-controls {
+    justify-self: end;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 9px;
+    margin: 0 8px 0 0;
 }
 
+.dc-community-page .dc-controls button:not(.dc-dot) {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border: 1px solid var(--dc-line);
+    border-radius: 5px;
+    background: #fff;
+    color: var(--dc-ink);
+    font-size: 13px;
+    box-shadow: 1px 2px #514b7222;
+}
+.dc-community-page .dc-controls button.dc-dot {
+    width: 7px;
+    height: 7px;
+    background: #fff;
+    border: 1px solid #8d84a7;
+}
+.dc-community-page .dc-controls button.dc-dot.on {
+    background: #7668a1;
+    border-color: #7668a1;
+}
 .dc-community-page .dc-collage {
-  min-width: 0;
+    height: 242px;
+}
+.dc-community-page .dc-paper {
+    left: 8%;
+    top: 7%;
+    width: 35%;
+    height: 74%;
+    transform: rotate(3deg);
+    opacity: .65;
+}
+.dc-community-page .dc-print {
+    border: 3px solid #fff;
+    border-radius: 7px;
+    outline: 1px solid #62577b45;
+    box-shadow: 2px 4px 10px #29264925;
+}
+.dc-community-page .dc-print-0 {
+    left: 17%;
+    top: 7%;
+    width: 50%;
+    height: 82%;
+    transform: rotate(-4deg);
+}
+.dc-community-page .dc-print-0 img {
+    object-position: center 34%;
+}
+.dc-community-page .dc-print-empty {
+    background: linear-gradient(135deg, #eee8f5, #ded3ed);
+    pointer-events: none;
+}
+.dc-community-page .dc-print-1 {
+    right: 3%;
+    top: 3%;
+    width: 31%;
+    height: 47%;
+    transform: rotate(6deg);
+}
+.dc-community-page .dc-print-2 {
+    right: 0;
+    bottom: 7%;
+    width: 29%;
+    height: 44%;
+    transform: rotate(-6deg);
+}
+.dc-community-page .dc-feature-note {
+    right: 27%;
+    bottom: 3%;
+    padding: 9px 15px 10px;
+    border: 1px solid #d7d3e6;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: 1px 3px 7px #35234715;
+    transform: rotate(-4deg);
+}
+.dc-community-page .dc-feature-note strong {
+    display: block;
+    margin-block: 3px 1px;
+    font: 700 13px/1.45 Galmuri11, "Malgun Gothic", sans-serif;
+}
+.dc-community-page .dc-feature-note small {
+    color: var(--dc-muted);
+    font-size: 11px;
+}
+
+/* 카테고리, 검색, 글쓰기 */
+.dc-community-page .dc-content {
+    display: grid;
+    grid-template-columns: 164px minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    width: min(1320px, 90vw);
+    min-height: 0;
+    margin: 18px auto 0;
+    padding: 0;
+    background: transparent;
+}
+.dc-community-page .dc-content-main {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+}
+.dc-community-page .dc-hot-error {
+    width: min(1320px, 90vw);
+    margin-inline: auto;
+    color: var(--dc-muted);
+}
+.dc-community-page .dc-categories {
+    display: grid;
+    gap: 5px;
+    padding: 8px;
+    border: 1px solid var(--dc-frame);
+    border-radius: 8px;
+    background: linear-gradient(#cccfff, #ecf3ff);
+    box-shadow: var(--dc-panel-shadow);
+    backdrop-filter: none;
+}
+.dc-community-page .dc-categories button {
+    min-height: 37px;
+    padding: 4px 6px;
+    border: 1px solid #dedbe8;
+    border-radius: 5px;
+    background: #fff;
+    color: var(--dc-ink);
+    text-align: center;
+    font-size: 14px;
+    font-weight: 400;
+}
+.dc-community-page .dc-categories button.on {
+    border-color: #8174ad;
+    box-shadow: inset 2px 0 #8174ad;
+    color: #413264;
+    font-weight: 700;
+}
+.dc-community-page .dc-tools {
+    flex-wrap: nowrap;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 8px;
+    border: 1px solid var(--dc-frame);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: var(--dc-panel-shadow);
+}
+.dc-community-page .dc-tools input {
+    flex: 0 1 390px;
+    width: 100%;
+    min-width: 0;
+}
+.dc-community-page .dc-tools :is(input, select, button) {
+    min-height: 36px;
+    padding: 5px 10px;
+    border: 1px solid var(--dc-line);
+    border-radius: 5px;
+    background: #fff;
+    color: var(--dc-ink);
+    font-size: 13px;
+}
+.dc-community-page .dc-tools button:not(.dc-primary) {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    min-width: 36px;
+    padding: 0;
+}
+.dc-community-page .dc-tools button.on {
+    border-color: #8174ad;
+    color: #4d3882;
+    background: #f0edfa;
+}
+.dc-community-page .dc-tools button.dc-primary {
+    flex-shrink: 0;
+    margin-left: 4px;
+    padding-inline: 12px;
+    border-color: var(--dc-frame);
+    background: linear-gradient(#fff, #ece8ff);
+    box-shadow: 1px 2px #d182aa;
+    font-weight: 700;
+}
+.dc-community-page svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+
+/* 게시글 카드 */
+.dc-community-page .dc-post-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+.dc-community-page .dc-post {
+    container-type: inline-size;
+}
+.dc-community-page .dc-post-image {
+    aspect-ratio: 1.62;
+    border: 1px solid var(--dc-frame);
+    border-radius: 8px;
+    box-shadow: var(--dc-panel-shadow);
+}
+.dc-community-page .dc-post-image img {
+    object-position: 50% 40%;
+}
+/* ⭐ 썸네일 아래의 프로필과 두 줄의 게시글 정보 */
+.dc-community-page .dc-post-meta {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: start;
+    gap: 9px;
+    padding: 11px 2px 2px;
+}
+.dc-community-page .dc-post-avatar {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    border: 1px solid #9589bc;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #f6eafa, #d8dcff);
+    color: var(--dc-ink);
+    font-size: 14px;
+    font-weight: 700;
+}
+.dc-community-page .dc-post-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.dc-community-page .dc-post-copy {
+    display: grid;
+    grid-template-rows: repeat(2, minmax(20px, auto));
+    min-width: 0;
+}
+.dc-community-page .dc-post-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+.dc-community-page .dc-post-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    color: var(--dc-ink);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 20px;
+}
+.dc-community-page .dc-post-byline {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+.dc-community-page .dc-post-byline .dc-author {
+    flex-shrink: 0;
+    max-width: 45%;
+    margin-right: 4px;
+    color: var(--dc-muted);
+}
+.dc-community-page .dc-post-byline .dc-author a {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.dc-community-page .dc-post small {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 12px;
+}
+
+/* ⭐ 제목과 같은 줄의 조회수와 반응 버튼 */
+.dc-community-page .dc-post-title-row .dc-actions {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 7px;
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+    font-size: 11px;
+}
+.dc-community-page .dc-actions :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 20px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.dc-community-page .dc-actions svg {
+    width: 12px;
+    height: 12px;
+}
+.dc-community-page .dc-actions button[aria-pressed='true'] svg {
+    fill: currentColor;
+}
+
+/* 목록형 게시글, 빈 상태와 페이지 이동 */
+.dc-community-page .dc-post-list.dc-list .dc-post {
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 14px;
+}
+.dc-community-page .dc-list .dc-post-meta {
+    padding-top: 0;
+}
+.dc-community-page .dc-list-empty {
+    grid-column: 1 / -1;
+    padding: 38px 14px;
+    border: 1px solid var(--dc-line);
+    border-radius: 8px;
+    background: #fff;
+}
+.dc-community-page .dc-list-empty p {
+    margin: 0 0 10px;
+}
+.dc-community-page .dc-pagination {
+    margin-top: 5px;
+}
+
+/* 가로 공간이 좁아질 때 목록과 검색 배치 조정 */
+@media (max-width: 1100px) {
+    .dc-community-page .dc-post-list:not(.dc-list) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 760px) {
+    .dc.dc-community-page {
+        padding-top: 16px;
+    }
+    .dc-community-page .dc-hero,
+    .dc-community-page .dc-content,
+    .dc-community-page .dc-hot-error {
+        width: calc(100% - 24px);
+    }
+    .dc-community-page .dc-hero-inner {
+        padding-inline: 4px;
+    }
+    .dc-community-page .dc-collage {
+        height: clamp(130px, 38vw, 215px);
+        margin: 0;
+    }
+    .dc-community-page .dc-feature-note {
+        right: 24%;
+        padding: 4px 8px;
+    }
+    .dc-community-page .dc-feature-note strong {
+        font-size: 11px;
+    }
+    .dc-community-page .dc-feature-note small {
+        font-size: 9px;
+    }
+    .dc-community-page .dc-content {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .dc-community-page .dc-categories {
+        position: static;
+        grid-auto-flow: column;
+        grid-auto-columns: max-content;
+        overflow-x: auto;
+    }
+    .dc-community-page .dc-categories button {
+        padding-inline: 10px;
+    }
+    .dc-community-page .dc-tools {
+        flex-wrap: wrap;
+    }
+    .dc-community-page .dc-tools input {
+        flex: 1 0 100%;
+    }
+    .dc-community-page .dc-spacer {
+        display: none;
+    }
+    .dc-community-page .dc-tools .dc-primary {
+        margin-left: auto;
+    }
+}
+
+@media (max-width: 560px) {
+    .dc-community-page .dc-post-list:not(.dc-list) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .dc-community-page .dc-post-list.dc-list .dc-post {
+        grid-template-columns: 72px minmax(0, 1fr);
+        gap: 9px;
+    }
+}
+
+/* 제목과 반응을 한 줄에 넣기 어려운 카드의 줄바꿈 */
+@container (max-width: 300px) {
+    .dc-community-page .dc-post-title-row {
+        flex-wrap: wrap;
+        gap: 2px 8px;
+    }
+    .dc-community-page .dc-post-title-row .dc-post-title {
+        flex-basis: 100%;
+    }
+    .dc-community-page .dc-post-copy {
+        grid-template-rows: auto minmax(20px, auto);
+    }
 }

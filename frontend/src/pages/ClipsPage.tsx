@@ -1,10 +1,10 @@
-// 클립 페이지
+// 붓씬 페이지
 import { useEffect, useRef, useState } from 'react'
 import type { UIEvent } from 'react'
 import { Link } from 'react-router'
 import './ClipsPage.css'
 
-// 추후 DB에서 받을 클립 데이터 구조
+// 추후 DB에서 받을 붓씬 데이터 구조
 type Clip = {
     id: string
     title: string
@@ -89,7 +89,7 @@ function ClipIcon({ name }: { name: ClipIconName }) {
     )
 }
 
-// 개별 클립 화면
+// 개별 붓씬 화면
 function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
     // 영상 및 패널 참조
     const video = useRef<HTMLVideoElement>(null)
@@ -145,12 +145,12 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
     // 작가 프로필 이미지
     const avatar = clip.author.avatarUrl ? (
         <img
-            className="dc-avatar"
+            className="butsin-avatar"
             src={clip.author.avatarUrl}
             alt=""
         />
     ) : (
-        <span className="dc-avatar" aria-hidden="true">
+        <span className="butsin-avatar" aria-hidden="true">
             {clip.author.nickname.slice(0, 1)}
         </span>
     )
@@ -160,7 +160,7 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
         <>
             <h2>작업 노트</h2>
             <p>{clip.note}</p>
-            <div className="dc-colors" aria-label="사용 색상">
+            <div className="butsin-colors" aria-label="사용 색상">
                 {clip.colors.map(color => (
                     <span
                         key={color}
@@ -174,7 +174,7 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
 
     // 제작 과정과 영상 재생 시점 연결
     const chapters = (
-        <div className="dc-chapters">
+        <div className="butsin-chapters">
             {clip.chapters.map((chapter, index) => {
                 const isCurrent = available && chapterIndex === index
                 const isDisabled = !available || !duration || chapter.time > duration
@@ -184,13 +184,13 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
                     <button
                         key={chapter.time}
                         type="button"
-                        className={`dc-chapter ${isCurrent ? 'is-current' : ''}`}
+                        className={`butsin-chapter ${isCurrent ? 'is-current' : ''}`}
                         aria-current={isCurrent ? 'step' : undefined}
                         disabled={isDisabled}
                         onClick={() => seek(chapter.time)}
                     >
                         <span
-                            className="dc-thumb"
+                            className="butsin-thumb"
                             style={{ backgroundColor: color }}
                         >
                             {chapter.thumbnailUrl && (
@@ -210,7 +210,7 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
     // 작가 ID를 기준으로 상세 페이지 연결 (기존 상세 라우트 확인 필요)
     const authorPath = `/artist/${encodeURIComponent(clip.author.id)}`
     const authorLink = (
-        <Link className="dc-author" to={authorPath}>
+        <Link className="butsin-author" to={authorPath}>
             {avatar}
             <strong>{clip.author.nickname}</strong>
         </Link>
@@ -218,7 +218,7 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
 
     // 반응은 화면에서만 변경하며 DB에는 저장하지 않음
     const reactions = (
-        <div className="dc-reactions" aria-label="클립 반응">
+        <div className="butsin-reactions" aria-label="붓씬 반응">
             <button
                 type="button"
                 className={liked ? 'is-liked' : ''}
@@ -251,15 +251,15 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
     )
 
     return (
-        <article className="dc-card" aria-label={clip.title}>
-            <div className="dc-layout">
-                <aside className="dc-note">
+        <article className="butsin-card" aria-label={clip.title}>
+            <div className="butsin-layout">
+                <aside className="butsin-note">
                     {authorLink}
                     {note}
                 </aside>
-                <div className="dc-center">
-                    <h1 className="dc-title">{clip.title}</h1>
-                    <div className="dc-player">
+                <div className="butsin-center">
+                    <h2 className="butsin-title">{clip.title}</h2>
+                    <div className="butsin-player">
                         {available ? (
                             <video
                                 ref={video}
@@ -279,7 +279,7 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
                                 onError={() => setFailed(true)}
                             />
                         ) : (
-                            <div className="dc-empty" role="status">
+                            <div className="butsin-empty" role="status">
                                 <ClipIcon name="play" />
                                 <strong>
                                     {failed
@@ -289,7 +289,7 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
                                 <small>영상 연결 후 재생할 수 있어요.</small>
                             </div>
                         )}
-                        <div className="dc-mobile-author">
+                        <div className="butsin-mobile-author">
                             {authorLink}
                             <button
                                 type="button"
@@ -299,27 +299,27 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
                                 <ClipIcon name="down" />
                             </button>
                         </div>
-                        <div className="dc-mobile-reactions">{reactions}</div>
+                        <div className="butsin-mobile-reactions">{reactions}</div>
                     </div>
                 </div>
-                <aside className="dc-process">
+                <aside className="butsin-process">
                     <h2>제작 과정</h2>
                     {chapters}
-                    <div className="dc-desktop-reactions">{reactions}</div>
+                    <div className="butsin-desktop-reactions">{reactions}</div>
                 </aside>
             </div>
             {/* 모바일 작업 정보 하단 패널 */}
             <dialog
                 ref={panel}
-                className="dc-panel"
+                className="butsin-panel"
                 onClick={event => {
                     if (event.target === event.currentTarget) {
                         panel.current?.close()
                     }
                 }}
             >
-                <div className="dc-panel-inner">
-                    <div className="dc-panel-tabs">
+                <div className="butsin-panel-inner">
+                    <div className="butsin-panel-tabs">
                         <button
                             type="button"
                             aria-pressed={tab === 'note'}
@@ -335,7 +335,7 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
                             제작 과정
                         </button>
                         <button
-                            className="dc-close"
+                            className="butsin-close"
                             type="button"
                             aria-label="닫기"
                             onClick={() => panel.current?.close()}
@@ -346,7 +346,7 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
                     {tab === 'note' ? note : chapters}
                 </div>
             </dialog>
-            <dialog ref={comments} className="dc-modal">
+            <dialog ref={comments} className="butsin-modal">
                 <h2>댓글</h2>
                 <p>댓글 조회 기능은 DB 연동 후 사용할 수 있어요.</p>
                 <button type="button" onClick={() => comments.current?.close()}>
@@ -357,9 +357,8 @@ function ClipCard({ clip, active }: { clip: Clip; active: boolean }) {
     )
 }
 
-// 클립 목록 페이지
+// 붓씬 목록 페이지
 function ClipsPage() {
-    const feed = useRef<HTMLDivElement>(null)
     const upload = useRef<HTMLDialogElement>(null)
     const [activeIndex, setActiveIndex] = useState(0)
     const [height, setHeight] = useState<number>()
@@ -381,7 +380,7 @@ function ClipsPage() {
         }
     }, [])
 
-    // 스크롤 위치에 따른 활성 클립 변경
+    // 스크롤 위치에 따른 활성 붓씬 변경
     function handleScroll(event: UIEvent<HTMLDivElement>) {
         const element = event.currentTarget
         if (element.clientHeight) {
@@ -391,16 +390,18 @@ function ClipsPage() {
     }
 
     return (
-        <main className="dc-page" style={{ height }}>
-            <div className="dc-toolbar">
+        <main className="butsin-page" style={{ height }}>
+            {/* 도화의 창 제목 바에 붓씬 제목과 기존 등록 버튼을 배치 */}
+            <div className="butsin-toolbar">
+                <h1>붓씬</h1>
                 <button type="button" onClick={() => upload.current?.showModal()}>
-                    클립 올리기
+                    붓씬 올리기
                 </button>
             </div>
 
             {/* 실제 업로드 연결 전 안내 창 */}
-            <dialog ref={upload} className="dc-modal">
-                <h2>클립 올리기</h2>
+            <dialog ref={upload} className="butsin-modal">
+                <h2>붓씬 올리기</h2>
                 <p>영상 등록 기능은 준비 중이에요.</p>
                 <button type="button" onClick={() => upload.current?.close()}>
                     확인
@@ -408,16 +409,15 @@ function ClipsPage() {
             </dialog>
             {/* 세로 스크롤 스냅 피드 */}
             <div
-                className="dc-feed"
-                ref={feed}
+                className="butsin-feed"
                 onScroll={handleScroll}
                 tabIndex={0}
-                aria-label="도화 클립 목록"
+                aria-label="도화 붓씬 목록"
             >
                 {clips.length === 0 ? (
-                    <div className="dc-feed-empty" role="status">
+                    <div className="butsin-feed-empty" role="status">
                         <ClipIcon name="play" />
-                        <h2>아직 등록된 클립이 없어요.</h2>
+                        <h2>아직 등록된 붓씬이 없어요.</h2>
                         <p>새로운 작업 영상을 기다려 주세요.</p>
                     </div>
                 ) : (

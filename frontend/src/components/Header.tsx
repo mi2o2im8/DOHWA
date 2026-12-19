@@ -39,10 +39,10 @@ function Header() {
                     <NavLink to="/" end>홈</NavLink>
                     <NavLink to="/rooms">작업방</NavLink>
                     <NavLink to="/virtual">버추얼</NavLink>
-                    <NavLink to="/clip">도화 클립</NavLink>
                     <NavLink to="/community">커뮤니티</NavLink>
                     <NavLink to="/artist">작가 찾기</NavLink>
                     <NavLink to="/story">스토리</NavLink>
+                    <NavLink to="/clip">도화 붓씬</NavLink>
                 </nav>
 
                 {/* 사용자 메뉴 */}
