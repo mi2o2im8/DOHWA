@@ -435,3 +435,42 @@
         justify-self: start;
     }
 }
+
+/* ⭐ 작성 화면 전체에 도화 홈과 동일한 분홍·파랑 격자를 사용합니다. */
+.story-stage:has(.stage-storyboard-author) {
+    width: 100%;
+    background:
+        linear-gradient(to bottom, #dd92bd36 1px, transparent 1px) 0 0 / 32px 32px,
+        linear-gradient(to right, #86ade448 1px, transparent 1px) 0 0 / 32px 32px,
+        #fff;
+}
+
+/* 작성 영역의 양쪽 끝은 공용 헤더 로고와 계정 영역에 맞춥니다. */
+.stage-storyboard-author {
+    width: min(1320px, 90vw);
+    margin-inline: auto;
+    padding: 16px 0;
+    font-family: Galmuri11, 'Malgun Gothic', sans-serif;
+}
+
+/* 내 작품과 스토리보드 위치의 높이와 위아래 간격을 공유합니다. */
+.stage-storyboard-trail {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* 내 작품 링크는 도화의 보라색으로 구분합니다. */
+.stage-storyboard-trail a {
+    color: var(--stage-purple);
+}
+
+/* 좁은 화면에서도 공용 헤더와 같은 너비를 사용합니다. */
+@media (max-width: 960px) {
+    .stage-storyboard-author {
+        width: 92vw;
+    }
+}

@@ -17,7 +17,8 @@ import {
 import type { DraftCursor, StoryboardProject } from './stageWorks'
 import { loadStageReading, saveStageReading } from './stageReading'
 import type { StageReadingCheckpoint } from './stageReading'
-import { createStoryboard, mountStoryboard } from './storyboard.js'
+// ⭐ 제작 화면과 공개 뷰어가 같은 TSX 편집기 모듈을 사용합니다.
+import { createStoryboard, mountStoryboard } from './storyboard.tsx'
 import storyboardCss from './storyboard.css?inline'
 
 const dateFormat = new Intl.DateTimeFormat('ko-KR', {
@@ -226,8 +227,12 @@ export function StageStoryboard({ ownerId, draftId }: { ownerId: string; draftId
     if (!state.data) return <WorkPage title="내 작품에서 초안을 찾을 수 없어요." />
 
     return (
-        <section className="stage-storyboard-page">
-            <Link to={myStageWorksUrl}>‹ 내 작품</Link>
+        <section className="stage-storyboard-page stage-storyboard-author">
+            {/* ⭐ 내 작품 링크와 현재 위치를 동일한 줄과 기준선에 배치합니다. */}
+            <nav className="stage-storyboard-trail" aria-label="스토리보드 위치">
+                <Link to={myStageWorksUrl}>‹ 내 작품</Link>
+                <span aria-current="page">스테이지 / 스토리보드</span>
+            </nav>
             <StoryboardSurface
                 project={state.data.project}
                 ownerId={ownerId}
