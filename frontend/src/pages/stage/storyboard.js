@@ -84,7 +84,7 @@ export function createStoryboard() {
 }
 
 export function mountStoryboard(root, options) {
-  const {draft, ownerId, cursor, publishedCount, readOnly = false, persist, initialNotice = ''} = options
+  const {draft, ownerId, cursor, publishedCount, readOnly = false, persist, initialNotice = '', reading, onReadProgress} = options
   const project = {draft: migrateProject(structuredClone(draft))}
   const listeners = new AbortController()
   const listen = (type, handler, capture = false) => {
@@ -638,6 +638,35 @@ export function mountStoryboard(root, options) {
     render()
   }
 
+  // ⭐ 공개 플레이의 읽던 위치만 복원합니다. 기존 분기와 엔딩 계산은 그대로 사용합니다.
+  function restoreReading(data, checkpoint) {
+    const {episode, startEpisode, scene, line, scores, history, choice, total, turns} = checkpoint
+    const active = data.episodes[episode]
+    if (!active || episode >= publishedCount || startEpisode > episode || scores.length !== data.actors.length) return null
+    if (scene > active.scenes.length) return null
+
+    const sceneData = active.scenes[scene]
+    if (sceneData ? line >= sceneData.lines.length : line !== 0) return null
+    if (choice !== null && (!sceneData?.options[choice] || continues(sceneData) ||
+      line !== sceneData.lines.length - 1)) return null
+
+    const option = choice === null ? null : sceneData.options[choice]
+    return {
+      data: structuredClone(data), episode, startEpisode, scene, line, total, turns,
+      scores: [...scores], history: history.map(item => ({...item})),
+      reaction: option ? {...option, target:destination(scene, option)} : null, preview:false,
+    }
+  }
+
+  function rememberReading() {
+    if (!readOnly || !game || !onReadProgress) return
+    const {episode, startEpisode, scene, line, total, turns, scores, history, reaction} = game
+    onReadProgress({
+      episode, startEpisode, scene, line, total, turns, scores, history,
+      choice: reaction ? history.at(-1)?.option ?? null : null,
+    })
+  }
+
   function playingScene() {
     return game?.data.episodes[game.episode].scenes[game.scene]
   }
@@ -792,6 +821,7 @@ export function mountStoryboard(root, options) {
     }
     app.querySelector('dialog')?.showModal()
     if (playFocus) app.querySelector('.speech button')?.focus({preventScroll:true})
+    rememberReading()
   }
 
   // 보드 포인터와 장면 연결
@@ -1357,6 +1387,7 @@ export function mountStoryboard(root, options) {
     render()
   })
 
+  if (readOnly && reading) game = restoreReading(work, reading)
   render({reveal: true})
   return () => {
     listeners.abort()

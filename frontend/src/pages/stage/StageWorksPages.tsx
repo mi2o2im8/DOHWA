@@ -15,6 +15,8 @@ import {
     stagePublicationUrl,
 } from './stageWorks'
 import type { DraftCursor, StoryboardProject } from './stageWorks'
+import { loadStageReading, saveStageReading } from './stageReading'
+import type { StageReadingCheckpoint } from './stageReading'
 import { createStoryboard, mountStoryboard } from './storyboard.js'
 import storyboardCss from './storyboard.css?inline'
 
@@ -238,23 +240,103 @@ export function StageStoryboard({ ownerId, draftId }: { ownerId: string; draftId
     )
 }
 
-export function StagePublishedReader({ id }: { id: string }) {
+export function StagePublishedReader({ id, resume }: { id: string; resume: boolean }) {
+    const viewer = useSupabaseUser()
     const request = useCallback(() => loadStagePublication(id), [id])
     const { state, retry } = useStageRequest(request)
 
     if (state.status === 'error') return <WorkPage title="작품"><LoadError retry={retry} /></WorkPage>
-    if (state.status !== 'ready') return <WorkPage title="작품을 불러오는 중이에요." />
+    if (state.status !== 'ready' || viewer === undefined) {
+        return <WorkPage title="작품을 불러오는 중이에요." />
+    }
     if (!state.data) return <WorkPage title="공개된 작품을 찾을 수 없어요." />
 
     return (
         <section className="stage-storyboard-page">
             <Link to="/story">‹ 스테이지</Link>
-            <StoryboardSurface
-                readOnly
-                project={state.data.project}
-                publishedCount={state.data.episode_count}
+            <PublishedStoryboard
+                key={viewer ?? 'guest'}
+                id={id}
+                resume={resume}
+                viewer={viewer}
+                publication={state.data}
             />
         </section>
+    )
+}
+
+function PublishedStoryboard({
+    id,
+    resume,
+    viewer,
+    publication,
+}: {
+    id: string
+    resume: boolean
+    viewer: string | null
+    publication: NonNullable<Awaited<ReturnType<typeof loadStagePublication>>>
+}) {
+    const request = useCallback(
+        () => resume && viewer ? loadStageReading(viewer, id, publication.published_at) : Promise.resolve(undefined),
+        [resume, viewer, id, publication.published_at],
+    )
+    const { state, retry } = useStageRequest(request)
+    const pending = useRef<StageReadingCheckpoint | null>(null)
+    const writing = useRef(false)
+    const [saveFailed, setSaveFailed] = useState(false)
+
+    // ⭐ 연속 입력은 마지막 위치로 모으고 이전 쓰기가 끝난 뒤 저장합니다.
+    const flush = useCallback(async () => {
+        if (!viewer || writing.current) return
+        writing.current = true
+
+        try {
+            while (pending.current) {
+                const checkpoint = pending.current
+                pending.current = null
+                try {
+                    await saveStageReading(viewer, id, publication.published_at, checkpoint)
+                } catch {
+                    pending.current ??= checkpoint
+                    setSaveFailed(true)
+                    return
+                }
+            }
+            setSaveFailed(false)
+        } finally {
+            writing.current = false
+        }
+    }, [viewer, id, publication.published_at])
+
+    const onReadProgress = useCallback((checkpoint: StageReadingCheckpoint) => {
+        if (!viewer) return
+
+        // The player mutates its own arrays as the reader advances.
+        pending.current = structuredClone(checkpoint)
+        void flush()
+    }, [viewer, flush])
+
+    if (state.status === 'loading') return <p role="status">읽기 기록을 불러오는 중이에요.</p>
+    if (state.status === 'error') return <LoadError retry={retry} />
+
+    return (
+        <>
+            {saveFailed && (
+                <div className="stage-work-empty">
+                    <p role="alert">읽기 기록을 저장하지 못했어요.</p>
+                    <button type="button" className="stage-button" onClick={() => { void flush() }}>
+                        다시 저장
+                    </button>
+                </div>
+            )}
+            <StoryboardSurface
+                readOnly
+                project={publication.project}
+                publishedCount={publication.episode_count}
+                reading={state.data}
+                onReadProgress={onReadProgress}
+            />
+        </>
     )
 }
 
@@ -265,6 +347,8 @@ function StoryboardSurface({
     publishedCount,
     readOnly,
     initialNotice,
+    reading,
+    onReadProgress,
     persist,
 }: {
     project: StoryboardProject
@@ -273,6 +357,8 @@ function StoryboardSurface({
     publishedCount: number
     readOnly?: boolean
     initialNotice?: string
+    reading?: StageReadingCheckpoint
+    onReadProgress?: (checkpoint: StageReadingCheckpoint) => void
     persist?: Parameters<typeof mountStoryboard>[1]['persist']
 }) {
     const host = useRef<HTMLDivElement>(null)
@@ -297,7 +383,7 @@ function StoryboardSurface({
 
         let dispose: (() => void) | undefined
         try {
-            dispose = mountStoryboard(root, { draft: project, ownerId, cursor, publishedCount, readOnly, initialNotice, persist })
+            dispose = mountStoryboard(root, { draft: project, ownerId, cursor, publishedCount, readOnly, initialNotice, reading, onReadProgress, persist })
         } catch {
             const error = document.createElement('p')
             error.setAttribute('role', 'alert')
@@ -310,7 +396,7 @@ function StoryboardSurface({
             root.removeEventListener('click', openWorks)
             root.replaceChildren()
         }
-    }, [project, ownerId, cursor, publishedCount, readOnly, initialNotice, navigate, persist])
+    }, [project, ownerId, cursor, publishedCount, readOnly, initialNotice, reading, onReadProgress, navigate, persist])
 
     return <div ref={host} />
 }

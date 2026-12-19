@@ -1,4 +1,5 @@
 import type { DraftCursor, StoryboardProject } from './stageWorks'
+import type { StageReadingCheckpoint } from './stageReading'
 
 export function createStoryboard(): StoryboardProject
 
@@ -11,6 +12,8 @@ export function mountStoryboard(
         publishedCount: number
         readOnly?: boolean
         initialNotice?: string
+        reading?: StageReadingCheckpoint
+        onReadProgress?: (checkpoint: StageReadingCheckpoint) => void
         persist?: (
             project: StoryboardProject,
             cursor: DraftCursor,

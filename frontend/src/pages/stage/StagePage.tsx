@@ -3,8 +3,8 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { MyStageWorks, PublishedWorks, StageAuthorGate, StagePublishedReader, StageStoryboard } from './StageWorksPages'
-import { myStageWorksUrl } from './stageWorks'
+import { MyStageWorks, StageAuthorGate, StagePublishedReader, StageStoryboard } from './StageWorksPages'
+import { StageCatalog } from './StageCatalog'
 import './StagePage.css'
 
 const storyCategories = [
@@ -36,6 +36,11 @@ function StagePage() {
     const view = params.get('view')
     const draftId = params.get('draft')
     const publicationId = params.get('published')
+    const catalog = params.get('catalog')
+    const resume = params.get('resume') === '1'
+    const browseMode = catalog === 'recent' || catalog === 'recommended' || catalog === 'continue'
+        ? catalog
+        : category === '전체' ? 'all' : 'genre'
     const editorUrl = storyUrl(category, { view: 'create' })
 
     // ⭐ 공통 헤더의 실제 높이와 크기 변경을 sticky 오프셋에 반영합니다.
@@ -72,6 +77,8 @@ function StagePage() {
         if (bannerBottom !== undefined) {
             const headerHeight = page.current?.previousElementSibling?.getBoundingClientRect().height ?? 0
             window.scrollTo(0, window.scrollY + bannerBottom - headerHeight)
+        } else {
+            window.scrollTo(0, 0)
         }
         const route = navigation.querySelector<HTMLElement>('.stage-route')
         const active = route?.querySelector<HTMLElement>('[aria-current="page"]')
@@ -79,13 +86,15 @@ function StagePage() {
         if (route && active) {
             route.scrollLeft = active.offsetLeft - (route.clientWidth - active.offsetWidth) / 2
         }
-    }, [category, view, work, draftId, publicationId])
+    }, [category, view, work, draftId, publicationId, browseMode])
+
+    const showCatalog = !publicationId && !work && view !== 'mine' && view !== 'create' && view !== 'preview'
 
     // ⭐ 기존 스테이지 주소 안에서 작가 화면과 공개 작품을 연결합니다.
     let content: ReactNode
 
     if (publicationId) {
-        content = <StagePublishedReader key={publicationId} id={publicationId} />
+        content = <StagePublishedReader key={publicationId + (resume ? ':resume' : '')} id={publicationId} resume={resume} />
     } else if (view === 'mine') {
         content = (
             <StageAuthorGate>
@@ -115,56 +124,22 @@ function StagePage() {
         )
     } else {
         content = (
-            <>
-                <div className="stage-hero">
-                    <div>
-                        <h1>도화 스테이지</h1>
-                        <p>오늘은 어떤 이야기 속으로 떠나볼까요?</p>
-                    </div>
-                </div>
-
-                <div
-                    ref={sticky}
-                    className="stage-sticky"
-                >
-                    <div className="stage-author-actions">
-                        <Link className="stage-button" to={editorUrl}>
-                            + 마이 버추얼 스토리 제작
-                        </Link>
-                        <Link className="stage-my-works" to={myStageWorksUrl}>내 작품</Link>
-                    </div>
-
-                    <nav
-                        className="stage-route"
-                        aria-label="스토리 카테고리 노선도"
-                    >
-                        {storyCategories.map((item) => (
-                            <Link
-                                key={item}
-                                to={storyUrl(item)}
-                                aria-current={category === item ? 'page' : undefined}
-                            >
-                                {item}
-                            </Link>
-                        ))}
-                    </nav>
-                </div>
-
-                <div className="stage-catalog">
-                    {/* ⭐ 공개 등록된 스테이지 작품만 표시합니다. */}
-                    <PublishedWorks
-                        key={category}
-                        category={category === '전체' ? undefined : category}
-                    />
-                </div>
-            </>
+            <StageCatalog
+                key={browseMode + ':' + category}
+                mode={browseMode}
+                category={category}
+                categories={storyCategories}
+                storyUrl={storyUrl}
+                navigationRef={sticky}
+                editorUrl={editorUrl}
+            />
         )
     }
 
     return (
         <main
             ref={page}
-            className="story-stage"
+            className={showCatalog ? 'story-stage story-stage-browse' : 'story-stage'}
         >
             {content}
         </main>

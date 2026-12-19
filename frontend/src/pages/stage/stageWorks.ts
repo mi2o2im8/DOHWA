@@ -117,11 +117,66 @@ export async function listStagePublications(
     return data
 }
 
+// ⭐ 공개 목록에서도 발행본과 작가 디렉터리의 공개 이름만 사용합니다.
+export type StageCatalogWork = PublicationSummary & {
+    owner_id: string
+    genre: string | null
+    author?: string
+}
+
+export async function listStageCatalogWorks({
+    category,
+    ids,
+    signal,
+}: {
+    category?: string
+    ids?: string[]
+    signal: AbortSignal
+}): Promise<StageCatalogWork[]> {
+    if (ids?.length === 0) return []
+
+    let query = supabase.from('stage_publications')
+        .select('id,title,cover,episode_count,owner_id,genre:project->>genre')
+        .order('published_at', { ascending: false })
+        .order('id')
+        .limit(24)
+
+    if (ids) query = query.in('id', ids)
+    if (category === '미스테리') query = query.in('project->>genre', ['미스테리', '미스터리'])
+    else if (category) query = query.eq('project->>genre', category)
+
+    const { data, error } = await query.abortSignal(signal)
+    if (error) throw error
+    return data.map((work) => ({
+        ...work,
+        genre: work.genre === '미스터리' ? '미스테리' : work.genre,
+    }))
+}
+
+export async function withStageCatalogAuthors(
+    works: StageCatalogWork[],
+    signal: AbortSignal,
+): Promise<StageCatalogWork[]> {
+    const owners = [...new Set(works.map((work) => work.owner_id))]
+    const names = new Map<string, string>()
+
+    // 기존 RPC에서 공개 이름만 요청합니다. 비공개 프로필 조회로 대체하지 않습니다.
+    await Promise.all(owners.map(async (owner) => {
+        const { data, error } = await supabase.rpc('artist_directory', { p_id: owner })
+            .select('name').abortSignal(signal).maybeSingle()
+        if (!error && typeof data?.name === 'string' && data.name.trim()) {
+            names.set(owner, data.name.trim())
+        }
+    }))
+
+    return works.map((work) => ({ ...work, author: names.get(work.owner_id) }))
+}
+
 export async function loadStagePublication(id: string) {
     if (!uuid.test(id)) return null
 
     const { data, error } = await supabase.from('stage_publications')
-        .select('project,episode_count')
+        .select('project,episode_count,published_at')
         .eq('id', id)
         .maybeSingle()
 
