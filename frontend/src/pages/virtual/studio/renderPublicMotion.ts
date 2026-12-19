@@ -1,10 +1,15 @@
 import { publicMotion } from '../gallery/publicMotionFormat'
 import { canvas, drawMotion } from './characterEditor'
+import type { Editor } from './characterEditor'
 import { loadMyCharacter } from './myCharacterService'
 
 // ⭐ 저장된 기본 움직임을 렌더링합니다. 공개본에 원본 이미지나 레이어를 전달하지 않습니다.
 export async function renderPublicMotion(id: string) {
-    const editor = await loadMyCharacter(id)
+    return renderRigMotion(await loadMyCharacter(id))
+}
+
+// 이미 불러온 리깅도 공개 가능한 프레임 시트로 변환합니다.
+export async function renderRigMotion(editor: Editor) {
     const { columns, rows, fps, maxSize } = publicMotion
     const frame = canvas(editor.source.width, editor.source.height)
     const size = 192

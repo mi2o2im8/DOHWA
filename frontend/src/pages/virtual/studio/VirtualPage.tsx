@@ -1,11 +1,9 @@
 // 마이 버추얼 제작 페이지
 
-// 마이 버추얼 제작 페이지
-
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ChangeEvent, PointerEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { loadMyCharacter, registerCharacter, updateMyCharacter } from './myCharacterService'
+import { loadMyCharacter, registerCharacter, saveMyCharacterSmile, updateMyCharacter } from './myCharacterService'
 import { brushStroke, changeHistory, createEditor, detectLayers, drawEdit,
     drawMotion, groups, labels, layerIds, loadImage, startEdit } from './characterEditor'
 import type { Editor, LayerId, Motion, Point, Tool } from './characterEditor'
@@ -89,10 +87,20 @@ function LayerSettings({ id, motion, update }: { id: LayerId; motion: Motion; up
 export default function VirtualPage() {
     const [searchParams] = useSearchParams()
     const characterId = searchParams.get('edit')
-    return <CharacterStudio key={characterId ?? 'create'} characterId={characterId} />
+    const smile = characterId !== null && searchParams.get('face') === 'smile'
+    return (
+        <CharacterStudio
+            key={`${characterId ?? 'create'}:${smile}`}
+            characterId={characterId}
+            smile={smile}
+        />
+    )
 }
 
-function CharacterStudio({ characterId }: { characterId: string | null }) {
+function CharacterStudio({ characterId, smile }: {
+    characterId: string | null
+    smile: boolean
+}) {
     const isEditing = characterId !== null
     const [loadError, setLoadError] = useState('')
 
@@ -100,12 +108,12 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
     useEffect(() => {
         if (characterId === null) return
         let active = true
-        void loadMyCharacter(characterId).then(
+        void loadMyCharacter(characterId, smile ? 'smile' : 'default').then(
             (saved) => { if (active) setEditor(saved) },
             () => { if (active) setLoadError('캐릭터를 불러오지 못했어요.') },
         )
         return () => { active = false }
-    }, [characterId])
+    }, [characterId, smile])
 
     // 업로드한 이미지의 구도 확인에 쓰는 값
     // image는 읽어 온 이미지 객체, original은 원본 이미지의 Data URL 문자열
@@ -279,7 +287,9 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
 
         try {
             if (characterId !== null) {
-                await updateMyCharacter(characterId, editor)
+                // ⭐ 표정 편집 화면에서는 현재 이미지와 리깅을 웃음 슬롯에만 저장합니다.
+                if (smile) await saveMyCharacterSmile(characterId, editor)
+                else await updateMyCharacter(characterId, editor)
             } else {
                 if (registration.current?.editor !== editor) {
                     registration.current = { editor, id: crypto.randomUUID() }
@@ -296,14 +306,14 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
     }
 
     const layer = editor?.layers[active]
-    const saveLabel = isEditing ? '변경사항 저장' : '마이캐릭터에 등록'
+    const saveLabel = smile ? '웃음 표정 저장' : isEditing ? '변경사항 저장' : '마이캐릭터에 등록'
     const pendingLabel = isEditing ? '저장 중…' : '등록 중…'
     return <main className="dohwa-studio">
         <header className="dohwa-studio-header">
             <Link className="dohwa-studio-back" to="/virtual" aria-label="버추얼 갤러리로 돌아가기">
                 <span aria-hidden="true">←</span>
             </Link>
-            <h1>{isEditing ? '마이버추얼 수정' : '마이캐릭터 제작'}</h1>
+            <h1>{smile ? '웃음 표정 편집' : isEditing ? '마이버추얼 수정' : '마이캐릭터 제작'}</h1>
         </header>
         {isEditing && !editor && (
             <p role={loadError ? 'alert' : 'status'}>
@@ -314,7 +324,7 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
             <aside className="dohwa-studio-panel">
                 <h2>이미지와 레이어</h2>
                 <p>편집할 캐릭터 이미지를 올려 주세요.</p>
-                {!isEditing && (
+                {(!isEditing || smile) && (
                     <label className="dohwa-studio-upload">
                         이미지 업로드
                         <input
@@ -327,7 +337,7 @@ function CharacterStudio({ characterId }: { characterId: string | null }) {
                 )}
                 {uploadError && <p role="alert">{uploadError}</p>}
                 {/* ⭐ 이미지 업로드 후 기존 자동 감지로 다시 시도할 수 있는 영역 */}
-                {!isEditing && (
+                {(!isEditing || smile) && (
                     <div className="dohwa-studio-detection">
                         <h3>AI 자동 감지</h3>
                         <p>이미지를 올리면 AI가 눈과 앞머리 영역을 찾아요. 나머지 영역은 브러시로 지정할 수 있어요.</p>

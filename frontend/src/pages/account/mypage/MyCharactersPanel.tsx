@@ -181,7 +181,7 @@ export default function MyCharactersPanel({ artistName }: { artistName: string }
                                     </time>
                                 </div>
 
-                                {/* 캐릭터 자체 편집 영역. 추후 같은 캐릭터 ID에 스토리 표정 관리를 연결합니다. */}
+                                {/* 기본 캐릭터와 스토리에서 쓸 웃음 표정은 각각 편집합니다. */}
                                 <div className="dohwa-my-character-actions">
                                     <button
                                         type="button"
@@ -200,6 +200,12 @@ export default function MyCharactersPanel({ artistName }: { artistName: string }
                                         to={`/virtual/create?edit=${encodeURIComponent(id)}`}
                                     >
                                         수정하기
+                                    </Link>
+                                    <Link
+                                        className="mypage-action"
+                                        to={`/virtual/create?edit=${encodeURIComponent(id)}&face=smile`}
+                                    >
+                                        웃음 표정 편집
                                     </Link>
                                 </div>
 

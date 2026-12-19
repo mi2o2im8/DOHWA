@@ -117,7 +117,26 @@ export async function listMyCharacters(ownerId?: string) {
     return data
 }
 
-export async function loadMyCharacter(id: string) {
+// ⭐ 웃음 리깅은 기본 그림과 움직임을 덮어쓰지 않고 따로 저장합니다.
+export async function saveMyCharacterSmile(id: string, editor: Editor) {
+    const { rig } = serializeCharacter(editor)
+    const { data, error } = await supabase
+        .from('my_characters')
+        .update({ smile_rig: rig })
+        .eq('id', id)
+        .select('id')
+        .maybeSingle()
+
+    if (error || !data) throw new Error('웃음 표정을 저장하지 못했어요.')
+}
+
+// 웃음 편집을 처음 열 때는 기본 리깅을 편집 시작점으로 사용합니다.
+export async function loadMyCharacter(id: string, face: 'default' | 'smile' = 'default') {
+    if (face === 'smile') {
+        const smile = await loadMyCharacterSmile(id)
+        if (smile) return smile
+    }
+
     const { data, error } = await supabase
         .from('my_characters')
         .select('rig')
@@ -128,7 +147,23 @@ export async function loadMyCharacter(id: string) {
         throw new Error('저장한 캐릭터를 열 수 없어요.')
     }
 
-    const { rig } = data
+    return restoreRig(data.rig)
+}
+
+// 저장된 웃음만 반환합니다. 아직 저장하지 않았다면 선택 목록에 표시하지 않습니다.
+export async function loadMyCharacterSmile(id: string) {
+    const { data, error } = await supabase
+        .from('my_characters')
+        .select('smile_rig')
+        .eq('id', id)
+        .single<{ smile_rig: SavedRig | null }>()
+
+    if (error) throw new Error('웃음 표정을 불러오지 못했어요.')
+    return data.smile_rig ? restoreRig(data.smile_rig) : null
+}
+
+// 두 표정은 동일한 리깅 복원 과정을 사용합니다.
+async function restoreRig(rig: SavedRig) {
     const image = await loadImage(rig.source)
     const editor = createEditor(image, rig.source)
 

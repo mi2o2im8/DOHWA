@@ -1300,3 +1300,16 @@ dialog .thumb[data-backdrop=''] {
 .node-ending .node-meta {
   color: #654688;
 }
+
+/* 캐릭터 움직임 프레임은 기존 대표 이미지와 같은 자리에 정렬합니다. */
+.actor-slot canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+/* 프레임을 표시할 준비가 될 때까지 대표 이미지를 보여 줍니다. */
+.actor-slot [hidden] {
+  display: none;
+}

@@ -1,7 +1,13 @@
 // @ts-nocheck
 // 기존 DOM 편집기의 내부 로직은 유지하며, React 화면과 연결하는 입력은 타입으로 선언합니다.
 import sceneDeleteIcon from './icons/trash-2.svg?raw'
-import { listMyCharacters } from '../virtual/studio/myCharacterService'
+import {
+  listMyCharacters,
+  loadMyCharacter,
+  loadMyCharacterSmile,
+} from '../virtual/studio/myCharacterService'
+import { publicMotion } from '../virtual/gallery/publicMotionFormat'
+import { renderRigMotion } from '../virtual/studio/renderPublicMotion'
 import type { StageReadingCheckpoint } from './stageReading'
 import type { DraftCursor, StoryboardProject } from './stageWorks'
 
@@ -396,16 +402,24 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
     return cast.map((actor) => [actor, data.actors[actor].name])
   }
 
-  // ⭐ 대사와 선택지 반응에 화자의 표정을 각각 저장합니다.
-  function expressionField(entry, path) {
-    if (entry.actor == null) return ''
-    const faces = [...new Set(['기본', '미소', '경계', '놀람', entry.face].filter(Boolean))]
-    return select(
-      '표정',
-      path + '.expression',
-      entry.face ?? '기본',
-      faces.map((face) => [face, face]),
-    )
+  // ⭐ 각 대사는 작품에 가져온 모든 캐릭터를 화자로 선택할 수 있습니다.
+  function speakerField(data, entry, path, label = '등장인물 · 화자') {
+    return select(label, path + '.actor', entry.actor ?? 'narrator', [
+      ['narrator', '내레이션'],
+      ...actorOptions(data),
+    ])
+  }
+
+  // 저장한 웃음 리깅이 있는 캐릭터에만 웃음 선택지를 표시합니다.
+  function expressionField(data, entry, path) {
+    const actor = data.actors[entry.actor]
+    if (!actor) return ''
+    const hasSmile = Boolean(actor.motion?.smile)
+    const face = hasSmile && (entry.face === '웃음' || entry.face === '미소') ? '웃음' : '기본'
+    return select('표정', path + '.expression', face, [
+      ['기본', '기본'],
+      ...(hasSmile ? [['웃음', '웃음']] : []),
+    ])
   }
 
   // 현재 배경 미리보기와 이미지 선택 버튼을 함께 그립니다.
@@ -608,8 +622,9 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
         </section>
         <div class="stack editor-fields">
           ${area(line.actor === null ? '내레이션' : '대사', linePath + '.text', line.text)}
-          ${select('화자', linePath + '.actor', line.actor ?? 'narrator', [['narrator', '내레이션'], ...actorOptions(data, scene.cast)])}
-          ${expressionField(line, linePath)}
+          ${speakerField(data, line, linePath)}
+          ${expressionField(data, line, linePath)}
+          <button class="quiet" data-open="cast">마이캐릭터 불러오기</button>
           ${backgroundButton(data, lineBackground(scene, lineIndex), 'line', '이 줄의 배경')}
         </div>
         <details class="scene-details"><summary>장면 설정</summary><div class="stack">
@@ -657,8 +672,8 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
           ${field('플레이어 선택지', optionPath + '.label', option.label)}
           ${select('이어질 장면', optionPath + '.next', selectedTarget, targetOptions(episode.scenes, sceneIndex, selectedOption))}
           ${area('반응 대사', optionPath + '.reaction', option.reaction)}
-          ${select('응답 화자', optionPath + '.actor', option.actor ?? 'narrator', [['narrator', '내레이션'], ...actorOptions(data, scene.cast)])}
-          ${expressionField(option, optionPath)}
+          ${speakerField(data, option, optionPath, '응답 화자')}
+          ${expressionField(data, option, optionPath)}
           <button class="quiet danger" data-action="removeOption"
             ${scene.options.length <= 2 ? 'disabled' : ''}>
             선택지 삭제
@@ -806,6 +821,45 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
     if (!listeners.signal.aborted && modal?.type === 'cast') render()
   }
 
+  // 가져오기와 새로고침은 같은 캐릭터의 렌더링 결과만 갱신합니다.
+  let importingActor = false
+  async function importActor(id) {
+    const character = characterList.items.find((item) => item.id === id)
+    if (!character || importingActor) return
+    const scene = currentScene()
+    const draft = project.draft
+    importingActor = true
+    notice = '저장한 표정과 움직임을 불러오는 중이에요.'
+    render()
+    try {
+      const [base, smile] = await Promise.all([loadMyCharacter(id), loadMyCharacterSmile(id)])
+      const motion = { default: await renderRigMotion(base) }
+      if (smile) motion.smile = await renderRigMotion(smile)
+      if (listeners.signal.aborted) return
+
+      let index = draft.actors.findIndex((actor) => actor.characterId === id)
+      if (index < 0) {
+        index = draft.actors.length
+        draft.actors.push({
+          characterId: id,
+          name: character.name,
+          thumbnail: character.thumbnail,
+          metric: '관계 수치',
+        })
+      }
+      const actor = draft.actors[index]
+      actor.thumbnail = character.thumbnail
+      actor.motion = motion
+      if (!scene.cast.includes(index)) scene.cast.push(index)
+      notice = '표정과 움직임을 불러왔어요.'
+    } catch {
+      notice = '캐릭터의 표정과 움직임을 가져오지 못했어요. 다시 시도해 주세요.'
+    } finally {
+      importingActor = false
+      if (!listeners.signal.aborted && modal?.type === 'cast') render()
+    }
+  }
+
   // 현재 장면에서 사용하는 등장인물을 확인하고 변경합니다.
   function renderCastModal(data) {
     const scene = currentScene()
@@ -813,9 +867,7 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
       ...scene.lines.map((line) => line.actor),
       ...scene.options.map((option) => option.actor),
     ])
-    const available = characterList.items.filter(
-      (character) => !data.actors.some((actor) => actor.characterId === character.id),
-    )
+    const available = characterList.items
     const gallery =
       characterList.status === 'error'
         ? '<p role="alert">마이버추얼을 불러오지 못했어요.</p><button data-action="retryCharacters">다시 불러오기</button>'
@@ -827,9 +879,11 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
               ? `<div class="character-picker">${available
                   .map(
                     (character) =>
-                      `<button class="secondary" data-add-virtual="${escapeHTML(character.id)}">
+                      `<button class="secondary" data-add-virtual="${escapeHTML(character.id)}" ${importingActor ? 'disabled' : ''}>
                 <img src="${escapeHTML(character.thumbnail)}" alt="">
-                <span>${escapeHTML(character.name)} 추가</span>
+                <span>${escapeHTML(character.name)}
+                  ${data.actors.some((actor) => actor.characterId === character.id) ? '움직임 갱신' : '추가'}
+                </span>
               </button>`,
                   )
                   .join('')}</div>`
@@ -1088,7 +1142,17 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
       .map((index, seat) => {
         const actor = data.actors[index]
         const position = cast.length === 1 ? 50 : seat === 0 ? 27 : 73
-        return `<div class="actor-slot${active === index ? ' is-speaking' : ''}" style="--seat:${position}%"><img src="${escapeHTML(actor.thumbnail)}" alt=""></div>`
+        // 화자가 아닌 캐릭터는 기본 움직임을 사용합니다.
+        const face = active === index ? (response ?? line).face : '기본'
+        const smile = face === '웃음' || face === '미소'
+        const motion = (smile ? actor.motion?.smile : null) || actor.motion?.default
+        const animation = isMotionSheet(motion)
+          ? `<canvas data-story-motion="${index}" data-face="${smile ? 'smile' : 'default'}" hidden></canvas>`
+          : ''
+        return `<div class="actor-slot${active === index ? ' is-speaking' : ''}" style="--seat:${position}%">
+          <img src="${escapeHTML(actor.thumbnail)}" alt="">
+          ${animation}
+        </div>`
       })
       .join('')
     return { portraits, side: cast.length < 2 ? 'center' : cast[0] === active ? 'left' : 'right' }
@@ -1184,13 +1248,98 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
     </section>`
   }
 
+  // 공개 작품에서는 저장된 렌더링 프레임만 재생하고 리깅 원본을 읽지 않습니다.
+  const motionImages = new Map()
+  let stopMotion = () => {}
+  function isMotionSheet(value) {
+    return (
+      typeof value === 'string' &&
+      value.length <= publicMotion.maxSize &&
+      /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(value)
+    )
+  }
+
+  function playActorMotion() {
+    const targets = [...app.querySelectorAll('[data-story-motion]')]
+    if (!targets.length) return
+    let active = true
+    let frame = 0
+    const start = performance.now()
+    const { columns, rows, fps } = publicMotion
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const players = targets
+      .map((target) => {
+        const actor = game.data.actors[Number(target.dataset.storyMotion)]
+        const motion =
+          (target.dataset.face === 'smile' ? actor.motion?.smile : null) || actor.motion?.default
+        if (!isMotionSheet(motion)) return null
+        let image = motionImages.get(motion)
+        if (!image) {
+          image = new Image()
+          image.src = motion
+          motionImages.set(motion, image)
+        }
+        return { target, image, context: target.getContext('2d'), lastFrame: -1 }
+      })
+      .filter(Boolean)
+
+    // 프레임 시트를 못 읽으면 기존 대표 이미지가 그대로 남습니다.
+    function draw(now) {
+      if (!active) return
+      const index = reduced ? 0 : Math.floor(((now - start) * fps) / 1000) % (columns * rows)
+      let waiting = false
+      for (const player of players) {
+        const { target, image, context } = player
+        if (!image.complete) {
+          waiting = true
+          continue
+        }
+        const size = image.naturalWidth / columns
+        if (
+          !context ||
+          !Number.isInteger(size) ||
+          !size ||
+          image.naturalHeight !== size * rows ||
+          player.lastFrame === index
+        )
+          continue
+        if (player.lastFrame === -1) {
+          target.width = target.height = size
+          target.hidden = false
+          target.previousElementSibling.hidden = true
+        }
+        context.clearRect(0, 0, size, size)
+        context.drawImage(
+          image,
+          (index % columns) * size,
+          Math.floor(index / columns) * size,
+          size,
+          size,
+          0,
+          0,
+          size,
+          size,
+        )
+        player.lastFrame = index
+      }
+      if (!reduced || waiting) frame = requestAnimationFrame(draw)
+    }
+    frame = requestAnimationFrame(draw)
+    stopMotion = () => {
+      active = false
+      cancelAnimationFrame(frame)
+    }
+  }
+
   // 현재 모드에 맞는 화면을 그린 뒤 스크롤과 초점, 읽기 위치를 복원합니다.
   function render({ reveal = false, playFocus = false } = {}) {
     const previousBoard = app.querySelector('.map-scroll')
     if (previousBoard)
       boardScroll = { left: previousBoard.scrollLeft, top: previousBoard.scrollTop }
     const content = tab === 'edit' ? renderEditor() : renderPlay()
+    stopMotion()
     app.innerHTML = content + renderModal()
+    if (tab === 'play') playActorMotion()
     fitEditorPanels()
     for (const button of root.querySelectorAll('button')) {
       if (saving) button.disabled = true
@@ -1500,8 +1649,13 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
       const entryPath = path.slice(0, -'.expression'.length)
       setValue(entryPath + '.face', value)
       setValue(entryPath + '.faceMode', 'manual')
-    } else if (path.endsWith('.actor') && value === 'narrator') {
-      setValue(path, null)
+    } else if (path.endsWith('.actor') && !path.startsWith('rule.')) {
+      // 화자를 바꾸면 해당 장면의 등장 목록에 추가하고 새 화자의 기본 표정을 사용합니다.
+      const actor = value === 'narrator' ? null : Number(value)
+      setValue(path, actor)
+      setValue(path.replace(/\.actor$/, '.face'), '기본')
+      const scene = currentScene()
+      if (actor !== null && !scene.cast.includes(actor)) scene.cast.push(actor)
     } else {
       setValue(path, /^\d+$/.test(value) ? Number(value) : value)
       if (path === 'rule.scene') project.draft.rule.option = 0
@@ -1680,9 +1834,7 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
     scene.options.splice(selectedOption, 1)
     const rule = project.draft.rule
     const affectsDefaultEnding =
-      episodeIndex === 0 &&
-      rule.scene === sceneIndex &&
-      rule.option >= selectedOption
+      episodeIndex === 0 && rule.scene === sceneIndex && rule.option >= selectedOption
 
     if (affectsDefaultEnding) {
       rule.option = Math.max(0, rule.option - 1)
@@ -1787,17 +1939,9 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
       chooseBackground(dataset.asset)
       return
     }
+    // 마이캐릭터를 추가하거나 수정한 표정을 다시 가져옵니다.
     if (dataset.addVirtual !== undefined) {
-      const character = characterList.items.find((item) => item.id === dataset.addVirtual)
-      if (!character || draft.actors.some((actor) => actor.characterId === character.id)) return
-      draft.actors.push({
-        characterId: character.id,
-        name: character.name,
-        thumbnail: character.thumbnail,
-        metric: '관계 수치',
-      })
-      scene.cast.push(draft.actors.length - 1)
-      render()
+      void importActor(dataset.addVirtual)
       return
     }
 
@@ -1962,6 +2106,8 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
   render({ reveal: true })
   return () => {
     listeners.abort()
+    stopMotion()
+    motionImages.clear()
     headerObserver.disconnect()
     if (pointerDrag) cancelAnimationFrame(pointerDrag.frame)
     app.remove()
