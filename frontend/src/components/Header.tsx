@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import './Header.css'
@@ -7,6 +7,9 @@ import './Header.css'
 function Header() {
     // 로그인 세션 확인 중에는 프로필 버튼을 잠시 숨김
     const [session, setSession] = useState<Session | null | undefined>(undefined)
+    const { pathname } = useLocation()
+    const userId = session?.user.id
+    const [profile, setProfile] = useState<{ userId: string; nickname?: string }>()
 
     useEffect(() => {
         // 새로고침, 로그인, 로그아웃 시 세션 상태 반영
@@ -19,8 +22,28 @@ function Header() {
         return () => subscription.unsubscribe()
     }, [])
 
+    // ⭐ 게시글 작성에 사용하는 마이페이지 닉네임과 헤더 표시를 맞춥니다.
+    useEffect(() => {
+        if (!userId) return
+
+        const controller = new AbortController()
+        void supabase.from('profiles')
+            .select('nickname')
+            .eq('id', userId)
+            .abortSignal(controller.signal)
+            .maybeSingle<{ nickname: string | null }>()
+            .then(({ data, error }) => {
+                if (!controller.signal.aborted && !error) {
+                    setProfile({ userId, nickname: data?.nickname?.trim() || undefined })
+                }
+            })
+
+        return () => controller.abort()
+    }, [userId, pathname])
+
     // ⭐ 헤더에는 계정 이메일 대신 닉네임 첫 글자만 표시
-    const nickname = session?.user.user_metadata.nickname
+    const savedNickname = profile?.userId === userId ? profile?.nickname : undefined
+    const nickname = savedNickname ?? session?.user.user_metadata.nickname
     const profileInitial = typeof nickname === 'string'
         ? Array.from(nickname.trim())[0]?.toUpperCase() || '나'
         : '나'

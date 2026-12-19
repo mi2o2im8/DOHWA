@@ -18,7 +18,6 @@ import RoomsPage from './pages/RoomsPage'
 // 클립
 import ClipsPage from './pages/ClipsPage'
 // 작가 찾기
-// import ArtistsPage from './pages/ArtistsPage'
 import ArtistPage from './pages/artist/ArtistPage'
 // 스테이지(미연시)
 import StagePage from './pages/stage/StagePage'
@@ -74,8 +73,9 @@ function App() {
                 {/* 클립 */}
                 <Route path='/clip' element={<ClipsPage />} />
                 {/* 작가 찾기 */}
-                {/* <Route path='/artist' element={<ArtistsPage />} /> */}
                 <Route path='/artist' element={<ArtistPage />} />
+                {/* ⭐ 작가 공개 프로필 상세 */}
+                <Route path='/artist/:artistId' element={<ArtistPage />} />
                 {/* 나의 버추얼 */}
                 <Route
                     path='/virtual'

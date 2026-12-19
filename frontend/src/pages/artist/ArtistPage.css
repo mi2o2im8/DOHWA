@@ -1,359 +1,455 @@
-/* 작가 찾기 페이지 공통 색상과 여백 */
+/* ⭐ 페이지 격자, 공통 색상과 글꼴 */
 .artist-page {
-    font-size: 14px;
+    --artist-ink: #292649;
+    --artist-muted: #504b6a;
+    --artist-border: 2px solid var(--artist-ink);
+    --artist-shadow: 3px 4px #46417738;
+    --artist-list-bar: linear-gradient(#d7ccff, #ae9bee);
+    --artist-list-edge: 1px solid var(--artist-ink);
 
-    --artist-ink: #14103c;
-    --artist-text: #302951;
-    --artist-line: #dcd7eb;
-    --artist-purple: #5e1ba4;
-    --artist-lavender: #e8dcfb;
-    --artist-tag: #eee4fa;
-
-    box-sizing: border-box;
+    flex: 1;
     width: 100%;
     min-height: 100vh;
-    padding: 40px clamp(12px, 2vw, 40px) 64px;
-    background: #fff;
+    padding: clamp(16px, 2vw, 28px) 0 64px;
+    background:
+        linear-gradient(to bottom, #dd92bd36 1px, transparent 1px) 0 0 / 32px 32px,
+        linear-gradient(to right, #86ade448 1px, transparent 1px) 0 0 / 32px 32px,
+        #fff;
     color: var(--artist-ink);
-}
-
-.artist-page *,
-.artist-page *::before,
-.artist-page *::after {
-    box-sizing: border-box;
-}
-
-.artist-page :where(button, input) {
-    font: inherit;
-}
-
-.artist-page :where(button) {
-    cursor: pointer;
-}
-
-.artist-page :where(a, button, input):focus-visible {
-    outline: 2px solid var(--artist-purple);
-    outline-offset: 3px;
-}
-
-/* 제목과 검색 */
-.artist-heading {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 24px;
-    margin-bottom: 18px;
-}
-
-.artist-heading h1 {
-    margin: 0;
-    font-size: 24px;
-    line-height: 1.2;
-    letter-spacing: -.045em;
-}
-
-.artist-search {
-    position: relative;
-    flex: 0 1 338px;
-}
-
-.artist-search input {
-    font-size: 13px;
-    width: 100%;
-    min-height: 44px;
-    padding: 0 44px 0 18px;
-    border: 1px solid #b8afce;
-    border-radius: 999px;
-    color: var(--artist-ink);
-    background: #fff;
-}
-
-.artist-search input::placeholder {
-    color: var(--artist-text);
-}
-
-.artist-search span {
-    position: absolute;
-    top: 50%;
-    right: 22px;
-    width: 17px;
-    height: 17px;
-    border: 1.5px solid #6b568f;
-    border-radius: 50%;
-    transform: translateY(-55%);
-    pointer-events: none;
-}
-
-.artist-search span::after {
-    position: absolute;
-    right: -5px;
-    bottom: -3px;
-    width: 8px;
-    height: 1.5px;
-    background: #6b568f;
-    transform: rotate(45deg);
-    content: '';
-}
-
-/* 분야, 그림체, 분위기 필터 */
-.artist-filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 18px;
-    padding: 12px 16px;
-    border: 1px solid var(--artist-line);
-    border-radius: 17px;
-    margin-bottom: 22px;
-}
-
-.artist-filter-group,
-.artist-filter-options {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-}
-
-.artist-filter-group:not(:last-child) {
-    padding-right: 18px;
-    border-right: 1px solid var(--artist-line);
-}
-
-.artist-filter-options {
-    flex-wrap: wrap;
-}
-
-.artist-filter-label {
-    flex-shrink: 0;
-    margin-right: 6px;
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.artist-filter-options button,
-.artist-follow button,
-.artist-empty button {
-    min-height: 40px;
-    padding: 6px clamp(10px, 1vw, 18px);
-    border: 1px solid var(--artist-line);
-    border-radius: 999px;
-    background: #fff;
-    color: var(--artist-ink);
-    white-space: nowrap;
-}
-
-.artist-filter-options button {
-    min-height: 34px;
-    padding-block: 4px;
-    font-size: 13px;
-}
-
-.artist-filter-options button:hover,
-.artist-filter-options button[aria-pressed='true'],
-.artist-follow button,
-.artist-empty button {
-    border-color: transparent;
-    background: var(--artist-lavender);
-    color: var(--artist-purple);
-}
-
-.artist-filter-options button[aria-pressed='true'],
-.artist-follow button {
-    font-weight: 700;
-}
-
-/* 왼쪽 작가 소개, 오른쪽 대표작과 추가 작품 */
-.artist-list {
-    display: grid;
-    gap: 18px;
-}
-
-.artist-card {
-    display: grid;
-    grid-template-columns: minmax(235px, 24fr) minmax(0, 76fr);
-    min-width: 0;
-    padding: 10px;
-    border: 1px solid var(--artist-line);
-    border-radius: 17px;
-    min-height: 270px;
-}
-
-.artist-intro {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    padding: 16px;
+    font: 15px/1.55 Galmuri11, 'Malgun Gothic', sans-serif;
     text-align: left;
 }
 
-.artist-intro h1,
-.artist-intro h2 {
-    margin: 0 0 8px;
-    font-size: 20px;
-    line-height: 1.2;
+/* 테두리와 안쪽 여백을 너비에 포함 */
+.artist-page,
+.artist-page * {
+    box-sizing: border-box;
 }
 
-.artist-intro a,
-.artist-back {
+/* 검색·필터와 작가 목록의 좌우 배치 */
+.artist-layout {
+    display: grid;
+    grid-template-columns: clamp(230px, 25vw, 316px) minmax(0, 1fr);
+    align-items: start;
+    gap: 22px;
+    width: min(1320px, calc(100% - clamp(28px, 5vw, 72px)));
+    margin-inline: auto;
+}
+
+/* 검색 패널과 필터 패널 간격 */
+.artist-sidebar {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+
+/* 작가 카드 두 열 배치 */
+.artist-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    min-width: 0;
+}
+
+/* 패널과 카드 공통 테두리 및 그림자 */
+.artist-page :is(.artist-heading, .artist-filters, .artist-card, .artist-empty) {
+    min-width: 0;
+    border: var(--artist-border);
+    border-radius: 10px;
+    background: #fffc;
+    box-shadow: var(--artist-shadow);
+}
+
+/* 제목 바를 패널 모서리에 맞춤 */
+.artist-heading {
+    overflow: hidden;
+}
+
+/* ⭐ 작가 찾기 제목을 흰색 제목 바의 가로·세로 중앙에 정렬 */
+.artist-page .artist-heading h1 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 58px;
+    margin: 0;
+    padding: 11px 12px;
+    border-bottom: var(--artist-list-edge);
+    background: #fff;
+    color: #251c43;
+    font: 700 16px/1.4 Galmuri11, 'Malgun Gothic', sans-serif;
+    letter-spacing: normal;
+    text-align: center;
+    text-shadow: 1px 1px #fff8;
+    word-break: keep-all;
+}
+
+/* 작가 이름 바 오른쪽의 줄무늬 */
+.artist-list .artist-intro h2::after {
+    content: '';
+    flex: 1 0 18px;
+    height: 6px;
+    background: repeating-linear-gradient(to bottom, #705aaa65 0 1px, transparent 1px 3px);
+}
+
+/* 검색창의 안쪽 여백 */
+.artist-search {
+    position: relative;
+    padding: 18px 15px 15px;
+}
+
+/* 돋보기 아이콘의 공통 위치 */
+.artist-search::before,
+.artist-search::after {
+    position: absolute;
+    top: calc(50% + 2px);
+    pointer-events: none;
+    content: '';
+}
+
+/* 돋보기의 원형 테두리 */
+.artist-search::before {
+    right: 29px;
+    width: 13px;
+    height: 13px;
+    border: 1px solid #6b568f;
+    border-radius: 50%;
+    transform: translateY(-60%);
+}
+
+/* 돋보기 손잡이 */
+.artist-search::after {
+    right: 26px;
+    width: 6px;
+    height: 1px;
+    background: #6b568f;
+    transform: translateY(5px) rotate(45deg);
+}
+
+/* 검색 입력창 크기와 색상 */
+.artist-search input {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 34px 8px 10px;
+    border: 1px solid #716889;
+    border-radius: 6px;
+    background: #fff;
+    color: var(--artist-ink);
+    font: inherit;
+}
+
+/* 키보드로 선택한 요소의 테두리 */
+.artist-page :is(a, button, input):focus-visible {
+    outline: 2px solid #4925a2;
+    outline-offset: 2px;
+}
+
+/* ⭐ 분야·그림체·분위기 필터 패널 */
+.artist-filters {
+    display: grid;
+    gap: 18px;
+    padding: 16px 15px 20px;
+}
+
+/* ⭐ 필터 제목과 버튼을 같은 왼쪽 기준선에 맞춤 */
+.artist-filter-group {
+    display: grid;
+    width: min(100%, 250px);
+    margin-inline: auto;
+    gap: 8px;
+    text-align: left;
+}
+
+/* 필터 제목 글씨 */
+.artist-filter-label {
+    font-weight: 700;
+}
+
+/* 줄바꿈한 버튼도 같은 왼쪽 기준선에서 시작 */
+.artist-filter-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 5px;
+}
+
+/* 작가 페이지 공통 버튼 */
+.artist-page button {
+    min-height: 36px;
+    padding: 4px 9px;
+    border: 1px solid #716889;
+    border-radius: 6px;
+    background: #fff;
+    color: var(--artist-ink);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+/* 공통 버튼에 마우스를 올렸을 때 */
+.artist-page button:hover:not(:disabled) {
+    background: #eee8ff;
+}
+
+/* 선택된 버튼의 글씨와 배경 */
+.artist-page button[aria-pressed='true'] {
+    background: #514480;
+    color: #fff;
+}
+
+/* 선택된 버튼에 마우스를 올렸을 때 */
+.artist-page button[aria-pressed='true']:hover {
+    background: #45386e;
+}
+
+/* 필터 버튼의 보라색 배경과 분홍 그림자 */
+.artist-page .artist-filter-options button {
+    min-height: 36px;
+    padding: 5px 4px;
+    border: var(--artist-list-edge);
+    font-size: 12px;
+    border-radius: 5px;
+    background: linear-gradient(#fff, #eee9ff);
+    box-shadow: 2px 2px #d182aa, inset 0 1px #fff;
+    font-weight: 700;
+}
+
+/* 필터 버튼에 마우스를 올렸을 때 */
+.artist-page .artist-filter-options button:hover {
+    background: #e8ddff;
+}
+
+/* 선택된 필터 버튼의 안쪽 그림자 */
+.artist-page .artist-filter-options button[aria-pressed='true'] {
+    background: #514480;
+    box-shadow: inset 1px 2px #30274980;
+}
+
+/* 비활성 버튼의 표시 */
+.artist-page button:disabled {
+    opacity: .55;
+    cursor: default;
+}
+
+/* 작가 카드 공통 여백 및 줄바꿈 */
+.artist-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    overflow-wrap: anywhere;
+}
+
+/* ⭐ 목록의 제목·필터·카드 테두리 */
+.artist-page :is(.artist-heading, .artist-filters, .artist-list .artist-card) {
+    border: var(--artist-list-edge);
+}
+
+/* 목록 작가 카드의 안쪽 여백 */
+.artist-list .artist-card {
+    gap: 20px;
+    padding: 14px;
+}
+
+/* 카드 안 프로필 영역의 여백 */
+.artist-list .artist-intro {
+    padding: 10px 10px 0;
+}
+
+/* 작가 이름 바의 그라데이션과 글씨 */
+.artist-list .artist-intro h2 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border: var(--artist-list-edge);
+    border-radius: 4px;
+    background: var(--artist-list-bar);
+    box-shadow: inset 0 1px #fff8;
+    font-size: 17px;
+}
+
+/* 작가 이름 링크의 기본 표시 */
+.artist-list .artist-intro h2 a {
+    text-decoration: none;
+}
+
+/* 작가 이름 링크에 마우스를 올렸을 때 */
+.artist-list .artist-intro h2 a:hover {
+    text-decoration: underline;
+}
+
+/* 목록 카드에서 이름과 태그 사이 간격 */
+.artist-list .artist-tags {
+    margin-top: 12px;
+}
+
+/* 목록 카드의 둥근 태그와 굵은 글씨 */
+.artist-list .artist-tags li {
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+/* 프로필 이름의 공통 글씨 */
+.artist-intro :is(h1, h2) {
+    margin: 0;
+    color: var(--artist-ink);
+    font: 700 20px/1.4 Galmuri11, 'Malgun Gothic', sans-serif;
+}
+
+/* 작가 페이지 링크의 글씨 색과 밑줄 간격 */
+.artist-page a {
     color: inherit;
-    text-underline-offset: 4px;
+    text-underline-offset: 3px;
 }
 
-.artist-intro a span {
-    display: inline-block;
-    color: var(--artist-purple);
-}
-
+/* 태그 목록의 줄바꿈 */
 .artist-tags {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
+    margin: 8px 0 0;
     padding: 0;
-    margin: 0;
     list-style: none;
 }
 
+/* 태그의 공통 배경과 글씨 */
 .artist-tags li {
-    padding: 4px 8px;
-    border-radius: 999px;
-    background: var(--artist-tag);
-    color: var(--artist-purple);
+    padding: 3px 7px;
+    border-radius: 4px;
+    background: #eee8ff;
+    color: #514480;
     font-size: 12px;
-    font-weight: 700;
 }
 
+/* 작가 소개의 줄바꿈과 글씨 */
 .artist-bio {
-    margin: 10px 0 14px;
-    color: var(--artist-text);
-    font-size: 14px;
-    line-height: 1.45;
-    word-break: keep-all;
+    margin: 8px 0 0;
+    color: var(--artist-muted);
     white-space: pre-line;
-    overflow-wrap: anywhere;
 }
 
-.artist-follow {
-    margin-top: auto;
-}
-
-.artist-follow p {
-    margin: 0 0 8px;
-    font-size: 13px;
-}
-
-.artist-follow button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    min-height: 36px;
-    font-size: 14px;
-}
-
-.artist-follow button:hover,
-.artist-follow button[aria-pressed='true'] {
-    background: #e0cff9;
-}
-
+/* 공개 작품의 기본 두 열 배치 */
 .artist-works {
     display: grid;
-    grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-    gap: 10px 12px;
-    min-width: 0;
-    height: 280px;
-    align-self: center;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: auto 0 0;
+    padding: 0;
+    list-style: none;
 }
 
+/* 작품이 한 개일 때 한 열로 표시 */
+.artist-works--1 {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* 작품이 두세 개일 때 왼쪽 대표작을 넓게 배치 */
+.artist-list :is(.artist-works--2, .artist-works--3) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+/* 작품이 세 개일 때 대표작이 왼쪽 두 줄을 차지 */
+.artist-list .artist-works--3 li:first-child {
+    grid-row: span 2;
+}
+
+/* 작품 링크에서 표지와 제목의 세로 배치 */
+.artist-works a {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    align-content: end;
+    height: 100%;
+    min-height: 62px;
+    overflow: hidden;
+    border: 1px solid #716889;
+    border-radius: 6px;
+    background: #faf8ff;
+    text-decoration: none;
+}
+
+/* 작품 표지 크기와 이미지 자르기 */
 .artist-works img {
     display: block;
     width: 100%;
     height: 100%;
     min-height: 0;
+    max-height: 230px;
+    aspect-ratio: 1.5;
     object-fit: cover;
-    border-radius: 14px;
 }
 
-.artist-works img:first-child,
-.artist-works--2 img:last-child {
-    grid-row: span 2;
-}
-
-.artist-works--2 img:first-child {
-    object-position: 45% center;
-}
-
-.artist-back {
-    display: inline-block;
-    margin-bottom: 24px;
+/* 작품 제목의 위치와 글씨 */
+.artist-works span {
+    grid-row: 2;
+    padding: 6px 8px;
     font-size: 13px;
-    color: var(--artist-purple);
 }
 
-.artist-empty,
-.artist-missing {
+/* 작품 링크에 마우스를 올렸을 때 제목 강조 */
+.artist-works a:hover span {
+    text-decoration: underline;
+}
+
+/* 공개 작품이 없을 때 안내 문구 */
+.artist-work-empty {
+    margin: auto 0 0;
+    color: var(--artist-muted);
+}
+
+/* 로딩·오류·빈 목록의 안내 영역 */
+.artist-empty {
+    grid-column: 1 / -1;
     margin: 0;
-    padding: 42px 16px;
-    border: 1px solid var(--artist-line);
-    border-radius: 17px;
+    padding: 24px 16px;
     text-align: center;
 }
 
+/* 안내 문구와 버튼 사이 간격 */
 .artist-empty p {
-    margin: 0 0 12px;
-}
-/* --------------------------- */
-
-/* 모바일에서는 소개 아래에 작품을 표시 */
-
-@media (max-width: 1100px) {
-    .artist-filter-group:not(:last-child) {
-        border-right: 0;
-        padding-right: 0;
-    }
+    margin: 0 0 8px;
 }
 
-@media (max-width: 720px) {
-    .artist-works {
-        contain: size;
-    }
+/* 작가 목록 페이지 이동 버튼 */
+.artist-pagination {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
 
-    .artist-filter-options button {
-        min-height: 40px;
-    }
+/* 상세 페이지의 너비와 한 열 배치 */
+.artist-layout--detail {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(900px, 90vw);
+}
 
-    .artist-heading {
-        align-items: stretch;
-        flex-direction: column;
-        gap: 16px;
-    }
+/* 작가 목록으로 돌아가는 링크 */
+.artist-back {
+    justify-self: start;
+}
 
-    .artist-search {
-        flex-basis: auto;
-    }
-
-    .artist-filters {
-        align-items: stretch;
-        flex-direction: column;
-        margin-bottom: 24px;
-    }
-
-    .artist-filter-group {
-        align-items: baseline;
-    }
-
-    .artist-filter-label {
-        min-width: 3.2em;
-    }
-
-    .artist-card {
+/* ⭐ 좁은 화면에서 필터 아래에 목록 배치 */
+@media (max-width: 760px) {
+    /* 제목과 필터를 카드 목록 위로 이동 */
+    .artist-layout {
         grid-template-columns: minmax(0, 1fr);
-        min-height: 0;
+    }
+}
+
+/* 모바일 카드와 버튼 크기 */
+@media (max-width: 580px) {
+    /* 작은 화면에서 카드와 상세 작품을 한 열로 배치 */
+    .artist-list,
+    .artist-layout--detail .artist-works {
+        grid-template-columns: minmax(0, 1fr);
     }
 
-    .artist-works {
-        contain: none;
-        aspect-ratio: 1.8;
+    /* 모바일 버튼의 터치 영역 확보 */
+    .artist-page button,
+    .artist-page .artist-filter-options button {
+        min-height: 44px;
     }
+
 }

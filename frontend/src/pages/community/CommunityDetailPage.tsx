@@ -9,6 +9,10 @@ import './CommunityDetailPage.css'
 // ⭐ 상세 페이지 진입 및 댓글 처리
 export default function CommunityDetailPage() {
     const { postId = '' } = useParams()
+    return <CommunityPostReader key={postId} postId={postId} />
+}
+
+function CommunityPostReader({ postId }: { postId: string }) {
     const location = useLocation()
     const navigate = useNavigate()
     const user = useCommunityUser()
@@ -22,22 +26,30 @@ export default function CommunityDetailPage() {
     const viewed = useRef('')
     const previousPath = location.state?.from
     const from = typeof previousPath === 'string' &&
-        previousPath.startsWith('/community')
+        /^\/community(?:\?|$)/.test(previousPath)
         ? previousPath
         : '/community'
 
     useEffect(() => {
         let active = true
-        setStatus('loading')
         window.scrollTo(0, 0)
-        Promise.all([communityApi.detail(postId), communityApi.comments(postId)]).then(([data, replies]) => {
+        // ⭐ 댓글 조회가 실패해도 게시글 본문은 표시합니다.
+        void communityApi.detail(postId).then(data => {
             if (!active) return
             setPost(data)
-            setComments(replies)
             setStatus('ready')
-            if (data && viewed.current !== postId) {
+            if (!data) return
+            void communityApi.comments(postId).then(replies => {
+                if (active) setComments(replies)
+            }).catch(() => {
+                if (active) setNotice('댓글을 불러오지 못했어요.')
+            })
+
+            if (viewed.current !== postId) {
                 viewed.current = postId
-                void communityApi.view(postId).catch(() => setNotice('조회수를 반영하지 못했어요.'))
+                void communityApi.view(postId).catch(() => {
+                    if (active) setNotice('조회수를 반영하지 못했어요.')
+                })
             }
         }).catch(() => {
             if (active) setStatus('error')
@@ -56,6 +68,7 @@ export default function CommunityDetailPage() {
         setBusy(true)
         try {
             await communityApi.action(postId, name, payload)
+            if (name === 'delete') navigate(from, { replace: true })
         }
         catch (error) {
             setNotice(error instanceof Error ? error.message : '요청에 실패했어요.')
@@ -79,14 +92,28 @@ export default function CommunityDetailPage() {
             </Link>
             {status === 'loading' && <p>불러오는 중...</p>}
             {status === 'error' && <p>게시글 조회에 실패했어요.</p>}
-            {status === 'ready' && !post && <p>표시할 게시글이 없어요. 아직 데이터가 연결되지 않았을 수 있어요.</p>}
+            {status === 'ready' && !post && <p>게시글을 찾을 수 없어요.</p>}
             {status === 'ready' && post && (
-                <article>
+                <article className="dc-detail-post">
                     <small className="dc-category-label">{post.category}</small>
                     <h1>{post.title}</h1>
                     <div className="dc-detail-author">
-                        <AuthorLabel author={post.author} />
-                        <small>{new Date(post.createdAt).toLocaleString('ko-KR')}</small>
+                        {/* ⭐ 프로필 옆에 작성자와 작성일을 두 줄로 표시합니다. */}
+                        <div className="dc-detail-byline">
+                            {post.author.avatarUrl ? (
+                                <img className="dc-detail-avatar" src={post.author.avatarUrl} alt="" />
+                            ) : (
+                                <span className="dc-detail-avatar" aria-hidden="true">
+                                    {Array.from(post.author.nickname.trim())[0] ?? '작'}
+                                </span>
+                            )}
+                            <div>
+                                <AuthorLabel author={post.author} showAvatar={false} />
+                                <time dateTime={post.createdAt}>
+                                    {new Date(post.createdAt).toLocaleString('ko-KR')}
+                                </time>
+                            </div>
+                        </div>
                         {own && <Link
                             to={`/community/${post.id}/edit`}
                             state={{ from }}
@@ -127,6 +154,7 @@ export default function CommunityDetailPage() {
                             poster={media.poster}
                             controls
                             playsInline
+                            preload="metadata"
                         />
                     ))}
                     <Reactions
@@ -171,7 +199,7 @@ export default function CommunityDetailPage() {
                     </section>
                 </article>
             )}
-            <p role="status">{notice}</p>
+            <p className="dc-detail-notice" role="status">{notice}</p>
             <div className="dc-end">
                 <Link to={from}>목록으로 돌아가기</Link>
             </div>

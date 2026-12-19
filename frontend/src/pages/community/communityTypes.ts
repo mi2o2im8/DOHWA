@@ -11,7 +11,7 @@ export const categories = [
 ] as const
 export type Category = typeof categories[number]
 export type Author = { id: string; nickname: string; avatarUrl?: string }
-export type Media = { id: string; type: 'image' | 'video'; url: string; poster?: string; duration?: number }
+export type Media = { id: string; type: 'image' | 'video'; url: string; storagePath?: string; poster?: string; duration?: number }
 export type Post = {
     id: string
     title: string

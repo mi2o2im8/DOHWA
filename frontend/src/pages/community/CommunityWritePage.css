@@ -1,84 +1,221 @@
-/* ⭐ 게시글 작성 및 수정 */
+/* ⭐ 도화 공통 색상과 작성 화면 배경 */
 .dc.dc-write {
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 36px clamp(20px, 4vw, 56px) 80px;
+  --dc-ink: #292649;
+  --dc-muted: #504b6a;
+  --dc-line: #9a90b8;
+  --dc-accent: #4925a2;
+  --dc-write-frame: #514b72;
+  width: 100%;
+  min-height: calc(100dvh - 80px);
+  padding: 22px clamp(12px, 4vw, 48px) 60px;
+  background:
+    linear-gradient(to bottom, #dd92bd36 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(to right, #86ade448 1px, transparent 1px) 0 0 / 32px 32px,
+    #fff;
+  color: var(--dc-ink);
+  font: 400 15px/1.55 Galmuri11, 'Malgun Gothic', sans-serif;
 }
 
-.dc-form {
+/* 작성 창 제목과 돌아가기 */
+.dc-write :is(.dc-write-header, .dc-form) {
+  max-width: 880px;
+  margin-inline: auto;
+}
+
+.dc-write-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.dc-write-header h1 {
+  margin: 0;
+  color: inherit;
+  font: 700 19px/1.4 Galmuri11, 'Malgun Gothic', sans-serif;
+  letter-spacing: 0;
+}
+
+.dc-write a.dc-write-back {
   display: grid;
-  gap: 18px;
+  place-items: center;
+  min-width: 34px;
+  min-height: 34px;
+  border: 1px solid var(--dc-write-frame);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 2px 3px #d182aa;
+  font-weight: 700;
 }
 
-.dc-form label {
+/* 카테고리, 제목, 내용과 글자 수 */
+.dc-write .dc-form {
+  display: grid;
+  gap: 16px;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--dc-write-frame);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 2px 3px #49396724;
+}
+
+.dc-write-fields {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dc-write-fields > label {
   display: grid;
   gap: 6px;
 }
 
-.dc-form input,
-.dc-form select,
-.dc-form textarea {
-  border: 1px solid var(--dc-line);
-  border-radius: 7px;
-  padding: 10px;
+.dc-write-fields :is(input:not([type='file']), select, textarea) {
   width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--dc-line);
+  border-radius: 6px;
   background: #fff;
 }
 
-.dc-form textarea {
-  min-height: 240px;
+.dc-write-fields select {
+  max-width: 200px;
+}
+
+.dc-write-fields textarea {
+  min-height: 200px;
   resize: vertical;
 }
 
-/* 첨부 파일 미리보기 */
-.dc-attachments {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 16px;
+.dc-write-counter {
+  justify-self: end;
+  color: var(--dc-muted);
+  font-size: 12px;
 }
 
-.dc-attachments img,
-.dc-attachments video {
+/* 첨부 한도, 파일 선택 및 키보드 초점 */
+.dc-write-attachment-picker {
+  padding: 13px;
+  border: 1px solid #dedbe8;
+  border-radius: 7px;
+  background: #faf9ff;
+}
+
+.dc-write-attachment-picker h2 {
+  margin: 0;
+  color: inherit;
+  font: 700 15px/1.4 Galmuri11, 'Malgun Gothic', sans-serif;
+  letter-spacing: normal;
+}
+
+.dc-write-attachment-picker p {
+  margin: 5px 0 10px;
+  color: var(--dc-muted);
+  font-size: 13px;
+}
+
+.dc-write-choose {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--dc-write-frame);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.dc-write-choose:focus-within {
+  outline: 2px solid var(--dc-accent);
+  outline-offset: 2px;
+}
+
+.dc-write-choose input {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: 180px;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.dc-write-fields:disabled .dc-write-choose {
+  opacity: .65;
+  cursor: default;
+}
+
+/* 첨부 미리보기, 순서 이동과 삭제 */
+.dc-write .dc-attachments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+
+.dc-write .dc-attachments > div {
+  min-width: 0;
+}
+
+.dc-write .dc-attachments :is(img, video) {
+  display: block;
+  width: 100%;
+  height: 160px;
   object-fit: contain;
+  border: 1px solid var(--dc-line);
+  border-radius: 6px;
   background: #faf9fc;
 }
 
-.dc-attachments .dc-controls {
-  margin: 5px 0;
+.dc-write .dc-attachments .dc-controls {
   flex-wrap: wrap;
+  gap: 6px;
+  margin: 7px 0 0;
 }
 
-.dc-attachments .dc-controls button {
+.dc-write .dc-attachments .dc-controls button {
+  padding: 5px 9px;
+  border: 1px solid var(--dc-line);
+  border-radius: 5px;
+  background: #fff;
   font-size: 12px;
+}
+
+/* 등록 상태, 작성 취소 및 제출 */
+.dc-write-notice {
+  margin: 0;
+  color: var(--dc-muted);
+  overflow-wrap: anywhere;
+}
+
+.dc-write-notice[role='alert'] {
+  color: #874261;
 }
 
 .dc-write .dc-end {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 16px;
-}
-
-/* ⭐ 공통 레이아웃에 가려지지 않는 작성 폼 */
-.dc.dc-write {
-  display: block;
-  position: relative;
-  width: 100%;
-  min-height: calc(100vh - 80px);
-  background: #fff;
-  overflow: visible;
-}
-
-.dc-write .dc-form {
-  position: static;
-  width: 100%;
-  visibility: visible;
-  opacity: 1;
+  gap: 10px;
 }
 
 .dc-write .dc-end button {
-  display: inline-flex;
-  white-space: nowrap;
+  min-height: 40px;
+  padding: 6px 13px;
+  border: 1px solid var(--dc-write-frame);
+  border-radius: 6px;
+}
+
+.dc-write .dc-end .dc-primary {
+  background: linear-gradient(#fff, #ece8ff);
+  color: var(--dc-ink);
+  box-shadow: 2px 3px #d182aa;
+  font-weight: 700;
+}
+
+.dc-write .dc-end .dc-primary:disabled {
+  box-shadow: none;
 }
