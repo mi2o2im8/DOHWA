@@ -58,7 +58,7 @@ function NameAndTitle({ work }: { work: StageCatalogWork }) {
     return (
         <span className="stage-browse-caption">
             <strong>{workTitle(work)}</strong>
-            {work.author && <small>{work.author}</small>}
+            <small>{work.author || '작가명 미등록'}</small>
         </span>
     )
 }
@@ -111,29 +111,27 @@ function Arrivals({
 
 // 추천과 장르별 목록은 같은 카드 구조를 사용합니다.
 function WorkRow({
-    title, works, more, posters = false, resume = false,
+    title, works, more, resume = false, fourColumns = false,
 }: {
     title: string
     works: StageCatalogWork[]
     more?: string
-    posters?: boolean
     resume?: boolean
+    fourColumns?: boolean
 }) {
     return (
         <section aria-label={title}>
             <TitleRow title={title} more={more} />
-            <ul className={`stage-browse-row${posters ? ' stage-browse-posters' : ''}`}>
+            <ul className={fourColumns ? "stage-browse-row" : "stage-browse-row stage-browse-posters"}>
                 {works.map((work) => {
-                    const cover = posters ? stageCover(work.cover) : undefined
+                    const cover = stageCover(work.cover)
                     const url = stagePublicationUrl(work.id)
                     return (
                         <li key={work.id}>
                             <Link className="stage-browse-work" to={resume ? url + '&resume=1' : url}>
-                                {posters && (
-                                    <span className="stage-browse-work-cover">
-                                        {cover && <img src={cover} alt="" loading="lazy" />}
-                                    </span>
-                                )}
+                                <span className="stage-browse-work-cover">
+                                    {cover && <img src={cover} alt="" loading="lazy" />}
+                                </span>
                                 <NameAndTitle work={work} />
                             </Link>
                         </li>
@@ -273,11 +271,17 @@ export function StageCatalog({
                 {data && mode === 'all' && works.length > 0 && (
                     <>
                         <WorkRow title={browseLabels.recommended} works={recommendations}
-                            more={storyUrl('전체', { catalog: 'recommended' })} posters />
+                            more={storyUrl('전체', { catalog: 'recommended' })} />
                         {categories.slice(1).map((genre) => {
                             const items = works.filter((work) => work.genre === genre)
                             return items.length > 0 && (
-                                <WorkRow key={genre} title={genre} works={items.slice(0, 4)} more={storyUrl(genre)} />
+                                <WorkRow
+                                    key={genre}
+                                    title={genre}
+                                    works={items.slice(0, 4)}
+                                    more={storyUrl(genre)}
+                                    fourColumns
+                                />
                             )
                         })}
                         {works.some((work) => !work.genre || !categories.includes(work.genre)) && (
@@ -287,7 +291,7 @@ export function StageCatalog({
                 )}
                 {data && mode !== 'all' && selectedWorks.length > 0 && (
                     <WorkRow title={mode === 'genre' ? category : browseLabels[mode]} works={selectedWorks}
-                        posters={mode !== 'genre'} resume={mode === 'continue'} />
+                        resume={mode === 'continue'} />
                 )}
             </div>
         </>

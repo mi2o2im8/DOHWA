@@ -403,9 +403,9 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
   }
 
   // ⭐ 각 대사는 작품에 가져온 모든 캐릭터를 화자로 선택할 수 있습니다.
-  function speakerField(data, entry, path, label = '등장인물 · 화자') {
+  function speakerField(data, entry, path, label = '말하는 캐릭터') {
     return select(label, path + '.actor', entry.actor ?? 'narrator', [
-      ['narrator', '내레이션'],
+      ['narrator', '캐릭터 없음 (지문)'],
       ...actorOptions(data),
     ])
   }
@@ -482,7 +482,7 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
     for (const [index, scene] of scenes.entries()) {
       const { x, y } = positions[index]
       const selected = index === sceneIndex
-      const cast = scene.cast.map((actor) => data.actors[actor].name).join(' · ') || '내레이션'
+      const cast = scene.cast.map((actor) => data.actors[actor].name).join(' · ') || '캐릭터 없음'
       const sceneLabel = scene.title || '제목 없는 대사'
       cards.push(`<div class="node" style="left:${x}px;top:${y}px">
         <button class="node-main" data-scene="${index}" data-target="${index}" aria-current="${selected && selectedOption === null}">
@@ -604,7 +604,7 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
     if (view === 'lines') {
       fields = `
         <section class="inspector-section" aria-label="장면 안의 대사">
-          <div class="inspector-section-title"><h3>장면 안의 순서</h3><small>${scene.lines.length}줄</small></div>
+          <div class="inspector-section-title"><h3>대사 순서</h3><small>${scene.lines.length}줄</small></div>
           <div class="line-list" role="group" aria-label="대사 줄">
             ${scene.lines
               .map(
@@ -613,28 +613,24 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
                   index,
                 ) => `<button class="line-row${index === lineIndex ? ' is-active' : ''}" data-line="${index}" aria-pressed="${index === lineIndex}">
               <span class="line-number">${index + 1}</span><span class="line-copy">
-              <strong>${escapeHTML(data.actors[item.actor]?.name ?? '내레이션')}</strong>
+              <strong>${escapeHTML(data.actors[item.actor]?.name ?? '지문')}</strong>
               <small data-line-summary="${index}">${escapeHTML(item.text.trim() || '내용 입력')}</small></span></button>`,
               )
               .join('')}
           </div>
-          <button class="secondary inspector-add" data-action="addLine">+ 이 장면에 줄 추가</button>
+          <button class="secondary inspector-add" data-action="addLine">+ 선택한 줄 아래에 추가</button>
         </section>
         <div class="stack editor-fields">
-          ${area(line.actor === null ? '내레이션' : '대사', linePath + '.text', line.text)}
           ${speakerField(data, line, linePath)}
+          ${area(line.actor === null ? '지문 (상황이나 행동)' : '대사', linePath + '.text', line.text)}
           ${expressionField(data, line, linePath)}
-          <button class="quiet" data-open="cast">마이캐릭터 불러오기</button>
+          <button class="quiet" data-open="cast">마이캐릭터 가져오기</button>
           ${backgroundButton(data, lineBackground(scene, lineIndex), 'line', '이 줄의 배경')}
-        </div>
-        <details class="scene-details"><summary>장면 설정</summary><div class="stack">
-          ${field('장면 제목', path + '.title', scene.title)}
-          ${area('1인칭 내레이션', path + '.body', scene.body)}
-          <div class="actions">
-            <button class="quiet danger" data-action="removeLine"${scene.lines.length <= 1 ? ' disabled' : ''}>이 줄 삭제</button>
-            <button class="quiet danger scene-delete-button" data-action="removeScene"${episode.scenes.length <= 1 ? ' disabled' : ''}><span aria-hidden="true">${sceneDeleteIcon}</span>장면 삭제</button>
-          </div>
-        </div></details>`
+          <button class="quiet danger" data-action="removeLine"
+            ${scene.lines.length <= 1 ? 'disabled' : ''}>
+            선택한 줄 삭제
+          </button>
+        </div>`
     } else {
       fields = `${select('마지막 줄 다음', path + '.flow', scene.flow, [
         ['choice', '선택지 표시'],
@@ -671,8 +667,8 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
         fields += `<section class="stack route-editor" aria-label="선택지 상세">
           ${field('플레이어 선택지', optionPath + '.label', option.label)}
           ${select('이어질 장면', optionPath + '.next', selectedTarget, targetOptions(episode.scenes, sceneIndex, selectedOption))}
-          ${area('반응 대사', optionPath + '.reaction', option.reaction)}
-          ${speakerField(data, option, optionPath, '응답 화자')}
+          ${area('선택 직후 나오는 대사', optionPath + '.reaction', option.reaction)}
+          ${speakerField(data, option, optionPath, '반응하는 캐릭터')}
           ${expressionField(data, option, optionPath)}
           <button class="quiet danger" data-action="removeOption"
             ${scene.options.length <= 2 ? 'disabled' : ''}>
@@ -687,6 +683,9 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
         <div class="actions"><div><p class="inspect-key">장면 ${String(sceneIndex + 1).padStart(2, '0')}</p>
           <h2 class="inspect-title">${escapeHTML(scene.title || '제목 없는 장면')}</h2></div>
           <button class="mobile-edit-control" data-action="hideInspector">닫기</button></div>
+        ${sceneIndex === 0 && episode.scenes.length > 1
+          ? '<button class="quiet danger" data-action="removeScene">장면 삭제</button>'
+          : ''}
         <div class="inspector-tabs" role="group" aria-label="장면 편집 영역">
           <button data-inspector-view="lines" aria-pressed="${view === 'lines'}">대사 <small>${scene.lines.length}줄</small></button>
           <button data-inspector-view="flow" aria-pressed="${view === 'flow'}">진행 <small>${continues(scene) ? '선택 없음' : scene.options.length + '개 선택지'}</small></button>
@@ -941,6 +940,15 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
   function renderEndingEditor(data) {
     const rule = data.rule
     const firstScenes = data.episodes[0].scenes
+    // ⭐ 기본 엔딩의 판정 장면과 해당 장면의 선택지를 열 때마다 구성합니다.
+    const ruleScenes = firstScenes.map((scene, index) => [
+      index,
+      `${index + 1}. ${scene.title || '제목 없는 장면'}`,
+    ])
+    const ruleOptions = (firstScenes[rule.scene]?.options ?? []).map((option, index) => [
+      index,
+      option.label || `선택지 ${index + 1}`,
+    ])
     return `<div class="stack">
       <details${modal.details ? ' open' : ''}><summary>기본 엔딩 판정</summary><div class="stack">
         ${select('판정 조건', 'rule.mode', rule.mode, [
@@ -1754,20 +1762,43 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
       notice = '태그는 최대 20개까지 사용할 수 있어요.'
       return
     }
-    const incomplete = draft.episodes.some(
-      (episode) =>
-        !episode.title.trim() ||
-        episode.scenes.some(
-          (scene) =>
-            !scene.title.trim() ||
-            scene.lines.some((line) => !line.text.trim()) ||
-            (!continues(scene) &&
-              scene.options.some((option) => !option.label.trim() || !option.reaction.trim())),
-        ),
-    )
-    if (!draft.title.trim() || incomplete) {
-      notice = '작품·회차·카드 제목과 대사, 선택지, 반응 대사를 채워 주세요.'
+    // ⭐ 공개를 막는 첫 입력의 회차, 장면, 줄 또는 선택지 번호를 알려 줍니다.
+    if (!draft.title.trim()) {
+      notice = '작품 설정에서 작품 제목을 입력해 주세요.'
       return
+    }
+    for (const [episodeIndex, episode] of draft.episodes.entries()) {
+      const episodeLocation = `${episodeIndex + 1}화`
+      if (!episode.title.trim()) {
+        notice = `작품 설정에서 ${episodeLocation} 제목을 입력해 주세요.`
+        return
+      }
+
+      for (const [sceneIndex, scene] of episode.scenes.entries()) {
+        const location = `${episodeLocation} → 장면 ${sceneIndex + 1}`
+        if (!scene.title.trim()) {
+          notice = `${location}의 제목이 비어 있어요.`
+          return
+        }
+
+        const emptyLine = scene.lines.findIndex((line) => !line.text.trim())
+        if (emptyLine !== -1) {
+          notice = `${location} → 대사 탭의 ${emptyLine + 1}번째 줄을 입력해 주세요.`
+          return
+        }
+
+        if (continues(scene)) continue
+
+        const incompleteOption = scene.options.findIndex(
+          (option) => !option.label.trim() || !option.reaction.trim(),
+        )
+        if (incompleteOption !== -1) {
+          const option = scene.options[incompleteOption]
+          const field = option.label.trim() ? '선택 직후 나오는 대사' : '플레이어 선택지'
+          notice = `${location} → 진행 탭 → 선택지 ${incompleteOption + 1}의 ‘${field}’를 입력해 주세요.`
+          return
+        }
+      }
     }
     if (
       draft.actors.some((actor) => !actor.name.trim() || !actor.metric.trim()) ||
@@ -2002,13 +2033,12 @@ export function mountStoryboard(root: ShadowRoot, options: StoryboardOptions): (
         void loadCharacters()
         return
       case 'addLine': {
-        const nextActor =
-          scene.cast.find((actor) => actor !== scene.lines[lineIndex].actor) ??
-          scene.lines[lineIndex].actor
-        scene.lines.push(newLine(nextActor))
-        lineIndex = scene.lines.length - 1
+        // ⭐ 선택한 줄 바로 아래에 같은 화자로 추가하고 입력창을 엽니다.
+        const actor = scene.lines[lineIndex].actor
+        lineIndex += 1
+        scene.lines.splice(lineIndex, 0, newLine(actor))
         render()
-        app.querySelector('.inspect-body textarea')?.focus({ preventScroll: true })
+        app.querySelector('.editor-fields textarea')?.focus()
         return
       }
       case 'removeLine':

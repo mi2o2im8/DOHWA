@@ -326,20 +326,24 @@
     padding: 8px 10px;
 }
 
+/* ⭐ 모든 목록 카드에서 표지가 이미지 칸을 채웁니다. */
 .stage-browse-work-cover {
-    display: grid;
-    align-items: center;
+    position: relative;
+    display: block;
     aspect-ratio: 1.19;
     overflow: hidden;
     background: #f5f0fa;
 }
 
+/* 원본 이미지의 비율을 지키면서 남는 여백을 잘라 냅니다. */
 .stage-browse-work-cover img {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
     min-height: 0;
-    object-fit: contain;
+    object-fit: cover;
 }
 
 .story-stage-browse :is(.stage-browse-arrival, .stage-browse-work, .stage-browse-filters a):hover {

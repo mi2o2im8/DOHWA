@@ -127,10 +127,12 @@ export type StageCatalogWork = PublicationSummary & {
 export async function listStageCatalogWorks({
     category,
     ids,
+    limit = 24,
     signal,
 }: {
     category?: string
     ids?: string[]
+    limit?: number
     signal: AbortSignal
 }): Promise<StageCatalogWork[]> {
     if (ids?.length === 0) return []
@@ -139,7 +141,7 @@ export async function listStageCatalogWorks({
         .select('id,title,cover,episode_count,owner_id,genre:project->>genre')
         .order('published_at', { ascending: false })
         .order('id')
-        .limit(24)
+        .limit(limit)
 
     if (ids) query = query.in('id', ids)
     if (category === '미스테리') query = query.in('project->>genre', ['미스테리', '미스터리'])
@@ -160,13 +162,29 @@ export async function withStageCatalogAuthors(
     const owners = [...new Set(works.map((work) => work.owner_id))]
     const names = new Map<string, string>()
 
-    // 기존 RPC에서 공개 이름만 요청합니다. 비공개 프로필 조회로 대체하지 않습니다.
+    // ⭐ 디렉터리 이름을 우선하고, 없으면 본인이 게시글에 이미 공개한 이름을 사용합니다.
     await Promise.all(owners.map(async (owner) => {
-        const { data, error } = await supabase.rpc('artist_directory', { p_id: owner })
+        const directory = await supabase.rpc('artist_directory', { p_id: owner })
             .select('name').abortSignal(signal).maybeSingle()
-        if (!error && typeof data?.name === 'string' && data.name.trim()) {
-            names.set(owner, data.name.trim())
+        const publicName = typeof directory.data?.name === 'string'
+            ? directory.data.name.trim()
+            : ''
+        if (publicName) {
+            names.set(owner, publicName)
+            return
         }
+        if (signal.aborted) return
+
+        const { data } = await supabase.from('community_posts')
+            .select('author_name')
+            .eq('owner_id', owner)
+            .order('created_at', { ascending: false })
+            .order('id')
+            .limit(1)
+            .abortSignal(signal)
+            .maybeSingle()
+        const postedName = data?.author_name?.trim()
+        if (postedName) names.set(owner, postedName)
     }))
 
     return works.map((work) => ({ ...work, author: names.get(work.owner_id) }))

@@ -2,6 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { artistWorkImage, artistWorkUrl, fetchArtists } from './artist/artistService'
+import { communityApi } from './community/communityApi'
+import { categories, workRoomService } from './rooms/workRoomService'
+import {
+  listStageCatalogWorks, stageCover, stagePublicationUrl, withStageCatalogAuthors,
+} from './stage/stageWorks'
 import './HomePage.css'
 
 // ⭐ 실제 홈 콘텐츠를 연결할 때 사용하는 카드 데이터
@@ -20,6 +26,10 @@ type HomePageProps = {
   artists?: readonly HomeCard[]
   stories?: readonly HomeCard[]
 }
+
+// ⭐ 홈에서 보여 주는 커뮤니티 글과 공개 스토리 개수
+const communitySlotCount = 5
+const homeStoryLimit = 5
 
 const emptyCards: readonly HomeCard[] = []
 
@@ -57,11 +67,87 @@ function MediaFrame({ imageUrl }: { imageUrl?: string }) {
 }
 
 function HomePage({
-  rooms = emptyCards,
+  rooms: providedRooms,
   clips = emptyCards,
-  artists = emptyCards,
-  stories = emptyCards,
+  artists: providedArtists,
+  stories: providedPosts,
 }: HomePageProps) {
+  const [publicRooms, setPublicRooms] = useState(emptyCards)
+  const [artistWorks, setArtistWorks] = useState(emptyCards)
+  const [posts, setPosts] = useState(emptyCards)
+  const [novels, setNovels] = useState<readonly HomeCard[]>()
+  const [novelError, setNovelError] = useState(false)
+  const rooms = providedRooms ?? publicRooms
+  const artists = providedArtists ?? artistWorks
+  const stories = providedPosts ?? posts
+
+  // ⭐ 홈 각 영역은 기존 공개 조회를 재사용하고, 한 영역의 오류는 다른 영역에 영향을 주지 않습니다.
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+
+    if (!providedRooms) {
+      void workRoomService.listPublicRooms().then((items) => {
+        if (signal.aborted) return
+        const publicItems = items.filter((room) => !room.isPrivate)
+        const featured = publicItems.filter((room) => room.featured)
+        setPublicRooms((featured.length ? featured : publicItems).slice(0, 3).map((room) => ({
+          id: room.id,
+          title: room.name,
+          label: categories[room.category],
+          detail: `${room.memberCount}/${room.capacity}명`,
+          imageUrl: room.coverUrl ?? undefined,
+          href: '/rooms',
+        })))
+      }).catch(() => {})
+    }
+
+    if (!providedArtists) {
+      void fetchArtists({ query: '', field: '', style: '', mood: '' }, 0, signal).then((result) => {
+        if (signal.aborted) return
+        setArtistWorks(result.artists.flatMap((artist) => artist.works.map((work) => ({
+          id: `${work.kind}:${work.id}`,
+          title: work.title?.trim() || '제목 없는 작품',
+          detail: artist.name,
+          imageUrl: artistWorkImage(work.src),
+          href: artistWorkUrl(work),
+        }))).slice(0, 6))
+      }).catch(() => {})
+    }
+
+    if (!providedPosts) {
+      void communityApi.list({ category: '전체', search: '', sort: 'latest', page: 1 }).then((result) => {
+        if (signal.aborted) return
+        setPosts(result.posts.slice(0, communitySlotCount).map((post) => ({
+          id: post.id,
+          title: post.title,
+          detail: post.author.nickname,
+          label: post.category,
+          imageUrl: post.media.find((item) => item.type === 'image')?.url,
+          href: `/community/${post.id}`,
+        })))
+      }).catch(() => {})
+    }
+
+    void listStageCatalogWorks({ limit: homeStoryLimit, signal })
+      .then((works) => withStageCatalogAuthors(works, signal))
+      .then((works) => {
+        if (signal.aborted) return
+        setNovels(works.map((work) => ({
+          id: work.id,
+          title: work.title?.trim() || '제목 없는 작품',
+          detail: work.author || '작가명 미등록',
+          imageUrl: stageCover(work.cover),
+          href: stagePublicationUrl(work.id),
+        })))
+      })
+      .catch(() => {
+        if (!signal.aborted) setNovelError(true)
+      })
+
+    return () => controller.abort()
+  }, [providedRooms, providedArtists, providedPosts])
+
   // 데이터가 없을 때도 기존 빈 작업방 프레임이 움직이도록 유지
   const roomSlots = rooms.length ? rooms : [null, null]
   const canAutoMove = roomSlots.length > 1
@@ -327,18 +413,34 @@ function HomePage({
           <h2 id="home-stories-title"><TitleIcon name="message" /><span>창작자들의 이야기</span></h2>
           <p>작은 질문도, 오늘 완성한 그림도 편하게 나눠요.</p>
           <div className="dohwa-home__stories">
-            {stories.length ? stories.slice(0, 5).map((story, index) => (
-              <Link className="dohwa-home__story" to={story.href ?? '/community'} key={story.id}>
-                <MediaFrame imageUrl={story.imageUrl || findHomeImage(`community-${index + 1}`)} />
-                <div>
-                  {story.label && <span className="dohwa-home__tag">{story.label}</span>}
-                  <h3>{story.title}</h3>
-                  {story.detail && <small>{story.detail}</small>}
-                </div>
-              </Link>
-            )) : [0, 1, 2, 3, 4].map(slot => (
-              <div className="dohwa-home__story" key={slot}><MediaFrame imageUrl={findHomeImage(`community-${slot + 1}`)} /></div>
-            ))}
+            {/* ⭐ 글이 부족하면 남은 자리에 빈 프레임을 표시합니다. */}
+            {Array.from({ length: communitySlotCount }, (_, index) => {
+              const story = stories[index]
+              const fallbackImage = findHomeImage(`community-${index + 1}`)
+
+              if (!story) {
+                return (
+                  <div className="dohwa-home__story" key={`empty-${index}`} aria-hidden="true">
+                    <MediaFrame imageUrl={stories.length === 0 ? fallbackImage : undefined} />
+                  </div>
+                )
+              }
+
+              return (
+                <Link
+                  className="dohwa-home__story"
+                  to={story.href ?? '/community'}
+                  key={story.id}
+                >
+                  <MediaFrame imageUrl={story.imageUrl || fallbackImage} />
+                  <div>
+                    {story.label && <span className="dohwa-home__tag">{story.label}</span>}
+                    <h3>{story.title}</h3>
+                    {story.detail && <small>{story.detail}</small>}
+                  </div>
+                </Link>
+              )
+            })}
           </div>
           <Link className="dohwa-home__button dohwa-home__footer" to="/community">커뮤니티 전체 보기 →</Link>
         </section>
@@ -347,8 +449,23 @@ function HomePage({
           <h2 id="home-novel-title"><TitleIcon name="notes" /><span>캐릭터와 이어가는 이야기</span></h2>
           <p>내 캐릭터와 대사, 선택지로 만드는 작은 비주얼노벨.</p>
           <div className="dohwa-home__novel-banner">
-            <Link className="dohwa-home__button" to="/story">이야기 시작하기 →</Link>
+            <Link className="dohwa-home__button" to="/story?view=create">이야기 시작하기 →</Link>
           </div>
+          {novelError && <p role="status">공개 스토리를 불러오지 못했어요.</p>}
+          {novels?.length === 0 && <p>아직 공개된 스토리가 없어요.</p>}
+          {novels && novels.length > 0 && (
+            <div className="dohwa-home__novel-list">
+              {novels.map((work) => (
+                <Link className="dohwa-home__novel-card" to={work.href ?? '/story'} key={work.id}>
+                  <MediaFrame imageUrl={work.imageUrl} />
+                  <div className="dohwa-home__novel-caption">
+                    <h3>{work.title}</h3>
+                    <small>{work.detail}</small>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
           <Link className="dohwa-home__button dohwa-home__footer" to="/story">스토리 둘러보기 →</Link>
         </section>
       </div>
