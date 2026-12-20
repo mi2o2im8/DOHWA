@@ -1,5 +1,7 @@
 // 마이 버추얼 제작 페이지
 
+// 마이 버추얼 제작 페이지
+
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ChangeEvent, PointerEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -45,7 +47,12 @@ function Range({ label, value, min = 0, max = 100, unit = '%', onChange }: {
     </div>
 }
 
-function LayerSettings({ id, motion, update }: { id: LayerId; motion: Motion; update: (patch: Partial<Motion>) => void }) {
+function LayerSettings({ id, motion, smile, update }: {
+    id: LayerId
+    motion: Motion
+    smile: boolean
+    update: (patch: Partial<Motion>) => void
+}) {
     if (id === 'eyeL' || id === 'eyeR') {
         return <>
             <Range label={`${labels[id]} 감기는 각도`} min={-45} max={45} unit="°"
@@ -80,7 +87,19 @@ function LayerSettings({ id, motion, update }: { id: LayerId; motion: Motion; up
             <button type="button" onClick={() => update({ gazeX: 0, gazeY: 0 })}>정면</button>
         </>
     }
-    if (id === 'mouth') return <Range label="입 벌림" value={motion.mouth} onChange={(mouth) => update({ mouth })} />
+    // ⭐ 웃음 편집 화면에서만 입꼬리 강도를 조절합니다.
+    if (id === 'mouth') {
+        return <>
+            <Range label="입 벌림" value={motion.mouth} onChange={(mouth) => update({ mouth })} />
+            {smile && (
+                <Range
+                    label="입꼬리 올림"
+                    value={motion.smileLift ?? 0}
+                    onChange={(smileLift) => update({ smileLift })}
+                />
+            )}
+        </>
+    }
     return <Range label="흔들림 강도" value={motion.sway} onChange={(sway) => update({ sway })} />
 }
 
@@ -188,6 +207,15 @@ function CharacterStudio({ characterId, smile }: {
     }, [editor])
 
     const refresh = () => setRevision((previous) => previous + 1)
+
+    // ⭐ 웃음 시작값을 입 레이어에 적용하고 바로 조정할 수 있게 입 편집을 엽니다.
+    function applySmilePreset() {
+        if (!editor || drag.current) return
+        const motion = editor.layers.mouth.motion
+        motion.smileLift = 65
+        setActive('mouth')
+        refresh()
+    }
     async function chooseFile(event: ChangeEvent<HTMLInputElement>) {
         const file = event.currentTarget.files?.[0]
         event.currentTarget.value = ''
@@ -310,7 +338,11 @@ function CharacterStudio({ characterId, smile }: {
     const pendingLabel = isEditing ? '저장 중…' : '등록 중…'
     return <main className="dohwa-studio">
         <header className="dohwa-studio-header">
-            <Link className="dohwa-studio-back" to="/virtual" aria-label="버추얼 갤러리로 돌아가기">
+            <Link
+                className="dohwa-studio-back"
+                to={smile ? '/mypage?tab=character' : '/virtual'}
+                aria-label={smile ? '마이캐릭터로 돌아가기' : '버추얼 갤러리로 돌아가기'}
+            >
                 <span aria-hidden="true">←</span>
             </Link>
             <h1>{smile ? '웃음 표정 편집' : isEditing ? '마이버추얼 수정' : '마이캐릭터 제작'}</h1>
@@ -323,7 +355,9 @@ function CharacterStudio({ characterId, smile }: {
         <div className="dohwa-studio-grid" inert={registering}>
             <aside className="dohwa-studio-panel">
                 <h2>이미지와 레이어</h2>
-                <p>편집할 캐릭터 이미지를 올려 주세요.</p>
+                <p>{smile
+                    ? '불러온 그림에서 입 영역을 지정하거나 웃는 그림을 올려 주세요.'
+                    : '편집할 캐릭터 이미지를 올려 주세요.'}</p>
                 {(!isEditing || smile) && (
                     <label className="dohwa-studio-upload">
                         이미지 업로드
@@ -331,6 +365,7 @@ function CharacterStudio({ characterId, smile }: {
                             ref={upload}
                             type="file"
                             accept="image/png,image/jpeg,image/webp"
+                            disabled={smile && !editor}
                             onChange={chooseFile}
                         />
                     </label>
@@ -415,10 +450,26 @@ function CharacterStudio({ characterId, smile }: {
             </section>
 
             <aside className="dohwa-studio-panel dohwa-studio-settings">
+                {smile && editor && (
+                    <>
+                        <button type="button" onClick={applySmilePreset}>웃음 시작값 적용</button>
+                        <p>입의 윤곽을 마스크로 칠한 뒤 입꼬리와 입 벌림을 움직임 미리보기에서 확인해 주세요.</p>
+                    </>
+                )}
                 <h2>{labels[active]} 설정</h2>
-                {layer ? <fieldset><LayerSettings id={active} motion={layer.motion}
-                    update={(patch) => { Object.assign(layer.motion, patch); refresh() }} /></fieldset>
-                    : <p>이미지를 올리면 설정할 수 있어요.</p>}
+                {layer ? (
+                    <fieldset>
+                        <LayerSettings
+                            id={active}
+                            motion={layer.motion}
+                            smile={smile}
+                            update={(patch) => {
+                                Object.assign(layer.motion, patch)
+                                refresh()
+                            }}
+                        />
+                    </fieldset>
+                ) : <p>이미지를 올리면 설정할 수 있어요.</p>}
             </aside>
         </div>
         <div className="dohwa-studio-registration">

@@ -15,6 +15,7 @@ export type Tool = 'add' | 'erase' | 'pivot'
 export type Motion = {
     angle: number; autoBlink: boolean; blink: number; speed: number;
     sway: number; gazeX: number; gazeY: number; range: number; mouth: number;
+    smileLift?: number;
 }
 type Snapshot = { mask: ImageData; pivot: Point | null }
 type Layer = {
@@ -35,6 +36,13 @@ export function canvas(width: number, height: number) {
     element.width = width
     element.height = height
     return element
+}
+
+// ⭐ 마스크는 편집 이력과 리깅 렌더링에서 픽셀을 반복해서 읽습니다.
+function createLayerMask(width: number, height: number) {
+    const mask = canvas(width, height)
+    mask.getContext('2d', { willReadFrequently: true })
+    return mask
 }
 
 function context(element: HTMLCanvasElement) {
@@ -59,7 +67,7 @@ export function createEditor(image: HTMLImageElement, original: string): Editor 
     context(source).drawImage(image, Math.floor((width - imageWidth) / 2),
         Math.floor((height - imageHeight) / 2), imageWidth, imageHeight)
     const layers = Object.fromEntries(layerIds.map<[LayerId, Layer]>((id) => [id, {
-        mask: canvas(width, height), pivot: null, initial: null, undo: [], redo: [], touched: false,
+        mask: createLayerMask(width, height), pivot: null, initial: null, undo: [], redo: [], touched: false,
         motion: { angle: 0, autoBlink: true, blink: 0, speed: 10,
             sway: 35, gazeX: 0, gazeY: 0, range: 65, mouth: 0 },
     }])) as Record<LayerId, Layer>
@@ -260,6 +268,27 @@ function clearSprite(g: CanvasRenderingContext2D, part: Sprite) {
     g.drawImage(part.patch, part.x, part.y)
 }
 
+// ⭐ 입 마스크를 세로로 나눠 양쪽 입꼬리만 위로 이동합니다.
+function drawSmileMouth(
+    g: CanvasRenderingContext2D,
+    part: Sprite,
+    pivot: Point,
+    strength: number,
+) {
+    const stripWidth = Math.ceil(part.width / 32)
+    const lift = Math.min(part.width * 0.18, part.height * 0.65) * strength
+    for (let x = 0; x < part.width; x += stripWidth) {
+        const width = Math.min(stripWidth, part.width - x)
+        const distance = Math.abs((x + width / 2) / part.width * 2 - 1)
+        const offset = lift * distance ** 2
+        g.drawImage(
+            part.texture,
+            x, 0, width, part.height,
+            part.x + x - pivot.x, part.y - pivot.y - offset, width, part.height,
+        )
+    }
+}
+
 const hairMotion = [
     { id: 'hairBack', frequency: 1.7, phase: 0.7, amplitude: 0.055 },
     { id: 'hairSide', frequency: 2.1, phase: -0.9, amplitude: 0.07 },
@@ -314,7 +343,9 @@ export function drawMotion(
         ? mouth.motion.mouth / 380
         : Math.max(0, Math.min(1, (jawOpen - 0.10) / 0.65)) * 0.55
 
-    const mouthPart = mouthStretch ? sprite(editor, 'mouth') : null
+    // 이전 리깅에는 입꼬리 값이 없으므로 기존 입 벌림 동작을 유지합니다.
+    const smileLift = Math.min(100, Math.max(0, mouth.motion.smileLift ?? 0)) / 100
+    const mouthPart = mouthStretch || smileLift ? sprite(editor, 'mouth') : null
     if (mouthPart) {
         clearSprite(g, mouthPart)
         const pivot = mouth.pivot ?? { x: mouthPart.x, y: mouthPart.y }
@@ -322,11 +353,11 @@ export function drawMotion(
         g.save()
         g.translate(pivot.x, pivot.y)
         g.scale(1, 1 + mouthStretch)
-        g.drawImage(
-            mouthPart.texture,
-            mouthPart.x - pivot.x,
-            mouthPart.y - pivot.y,
-        )
+        if (smileLift) {
+            drawSmileMouth(g, mouthPart, pivot, smileLift)
+        } else {
+            g.drawImage(mouthPart.texture, mouthPart.x - pivot.x, mouthPart.y - pivot.y)
+        }
         g.restore()
     }
 
